@@ -1,21 +1,20 @@
-use scraper::{Html, Selector};
-use regex::Regex;
-use polars::prelude::*;
 use futures::future::join_all;
-use std::error::Error;
+use polars::prelude::*;
+use pyo3::prelude::*;
 use rand::Rng;
-use tokio::time::{sleep, Duration};
+use regex::Regex;
+use scraper::{Html, Selector};
+use std::error::Error;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use pyo3::prelude::*;
+use tokio::time::{sleep, Duration};
 use tokio_util::sync::CancellationToken;
-use ctrlc;
 
 async fn get_votes(url: &str) -> Result<u32, Box<dyn std::error::Error>> {
     let html = reqwest::get(url).await?.text().await?;
     let document = Html::parse_document(&html);
     let pattern = Regex::new(r"from\s+(\d+)\s+votes?").unwrap();
-    
+
     let body_selector = Selector::parse("body").unwrap();
     let votes = document
         .select(&body_selector)
@@ -33,7 +32,7 @@ async fn get_votes_with_retry(url: &str) -> Result<u32, Box<dyn std::error::Erro
     let mut attempts = 0;
     let max_attempts = 10;
     let mut rng = rand::thread_rng();
-    let base_wait = rng.gen_range(4.0..=6.0);  // Random initial wait time
+    let base_wait = rng.gen_range(4.0..=6.0); // Random initial wait time
 
     while attempts < max_attempts {
         match get_votes(url).await {
@@ -43,10 +42,10 @@ async fn get_votes_with_retry(url: &str) -> Result<u32, Box<dyn std::error::Erro
                 if attempts == max_attempts {
                     return Err(e);
                 }
-                
+
                 let wait_time = base_wait * 2_f32.powi(attempts - 1);
                 let sleep_duration = Duration::from_secs_f32(wait_time);
-                
+
                 sleep(sleep_duration).await;
             }
         }
@@ -85,9 +84,11 @@ pub async fn fetch_votes(urls: Vec<String>) -> Vec<Result<u32, Box<dyn Error>>> 
         .collect();
 
     let results = join_all(futures).await;
-    
+
     // Wait for progress task to finish
-    progress_task.await.expect("Progress monitoring task failed");
+    progress_task
+        .await
+        .expect("Progress monitoring task failed");
 
     results
 }
@@ -97,11 +98,12 @@ pub fn fetch_votes_py(urls: Vec<String>) -> PyResult<Vec<PyObject>> {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let cancel_token = CancellationToken::new();
     let token_clone = cancel_token.clone();
-    
+
     ctrlc::set_handler(move || {
         token_clone.cancel();
-    }).expect("Error setting Ctrl-C handler");
-    
+    })
+    .expect("Error setting Ctrl-C handler");
+
     let results = rt.block_on(async {
         tokio::select! {
             r = fetch_votes(urls) => Ok(r),
@@ -110,38 +112,42 @@ pub fn fetch_votes_py(urls: Vec<String>) -> PyResult<Vec<PyObject>> {
             }
         }
     })?;
-    
-    results.into_iter().map(|r| {
-        match r {
+
+    results
+        .into_iter()
+        .map(|r| match r {
             Ok(votes) => Ok(Python::with_gil(|py| votes.into_py(py))),
-            Err(e) => Err(pyo3::exceptions::PyRuntimeError::new_err(format!("Error: {}", e))),
-        }
-    }).collect()
+            Err(e) => Err(pyo3::exceptions::PyRuntimeError::new_err(format!(
+                "Error: {}",
+                e
+            ))),
+        })
+        .collect()
 }
 
 #[pymodule]
 fn rusty_scrapper(_py: Python, m: &PyModule) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(fetch_votes_py, m)?)?;  // Note: using fetch_votes_py here
+    m.add_function(wrap_pyfunction!(fetch_votes_py, m)?)?; // Note: using fetch_votes_py here
     Ok(())
 }
 
 #[tokio::main]
+#[allow(dead_code)]
 async fn main() -> Result<(), Box<dyn Error>> {
     let csv_path = "/Users/peabrane/Documents/codes/geocode_rocks/data/arizona_boulders.csv";
-    let num_rows: Option<u32> = None;  // None for all rows, Some(100) for limit
+    let num_rows: Option<u32> = None; // None for all rows, Some(100) for limit
 
     // Read URLs using Polars
-    let df = LazyCsvReader::new(csv_path)
-        .has_header(true)
-        .finish()?;
-    
+    let df = LazyCsvReader::new(csv_path).has_header(true).finish()?;
+
     // Apply limit only if num_rows is Some
     let df = if let Some(limit) = num_rows {
-        df.limit(limit as u32)
+        df.limit(limit)
     } else {
         df
-    }.collect()?;
-    
+    }
+    .collect()?;
+
     let urls: Vec<String> = df
         .column("URL")?
         .utf8()?
@@ -167,13 +173,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
     // Filter for failed requests and print
     let mask = results_df.column("Votes")?.equal(-1)?;
     let failed_df = results_df.filter(&mask)?;
-    
+
     if failed_df.height() > 0 {
         println!("Failed requests ({} rows):", failed_df.height());
         println!("{}", failed_df);
     } else {
         println!("All requests succeeded!");
     }
-    
+
     Ok(())
 }

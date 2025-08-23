@@ -1,8 +1,8 @@
 .PHONY: build run
 
 build:
-	pip install -r requirements.txt
-	maturin build --release
+	uv pip install -r requirements.txt
+	maturin develop --release
 
 run:
 	python script.py $(filename)

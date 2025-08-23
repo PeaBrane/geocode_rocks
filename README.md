@@ -22,7 +22,8 @@ The processed CSV is structured specifically for easy integration with mapping t
 ## Prerequisites
 
 - A working Rust installation ([Install Rust](https://www.rust-lang.org/tools/install))
-- Python environment (3.7 or higher recommended)
+- Astral UV installed ([Install UV](https://docs.astral.sh/uv/getting-started/installation/))
+- Python environment (3.7 or higher recommended) - recommended to use UV virtual environment
 
 ## Building and Running
 
@@ -42,7 +43,7 @@ The build command performs the following steps:
 ### Run
 To run the script:
 ```bash
-make run filename="arizona_boulders.csv"
+make run filename=arizona_boulders.csv
 ```
 
 This will process the input CSV file (in this example, `data/arizona_boulders.csv`) and generate a processed version with the suffix `_processed.csv` in the same directory (e.g., `data/arizona_boulders_processed.csv`). The script groups climbing problems by their GPS coordinates and includes vote counts from Mountain Project.
