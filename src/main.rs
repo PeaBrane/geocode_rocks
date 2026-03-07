@@ -27,9 +27,17 @@ struct Cli {
     #[arg(long, default_value_t = 2)]
     vote_threshold: u32,
 
-    /// Output path (writes both .csv and .kml)
-    #[arg(long, default_value = "output.csv")]
-    output: String,
+    /// Output path stem (writes both .csv and .kml)
+    #[arg(long)]
+    output: Option<String>,
+}
+
+fn default_output_stem(url: &str) -> String {
+    url.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("output")
+        .to_string()
 }
 
 #[tokio::main]
@@ -53,15 +61,16 @@ async fn main() {
         cancel_signal.cancel();
     });
 
-    let crags = traverse::traverse(cli.area_url, cli.route_type, cancel).await;
+    let crags = traverse::traverse(cli.area_url.clone(), cli.route_type, cancel).await;
 
-    let csv_path = &cli.output;
-    let kml_path = Path::new(csv_path)
-        .with_extension("kml")
-        .to_string_lossy()
-        .into_owned();
+    let stem = cli
+        .output
+        .unwrap_or_else(|| default_output_stem(&cli.area_url));
+    let stem = Path::new(&stem).with_extension("");
+    let csv_path = stem.with_extension("csv").to_string_lossy().into_owned();
+    let kml_path = stem.with_extension("kml").to_string_lossy().into_owned();
 
-    if let Err(e) = output::write_csv(&crags, cli.vote_threshold, csv_path) {
+    if let Err(e) = output::write_csv(&crags, cli.vote_threshold, &csv_path) {
         error!("writing CSV: {e}");
         std::process::exit(1);
     }
