@@ -14,9 +14,10 @@ pub async fn fetch_with_retry(
     url: &str,
     cancel: &CancellationToken,
 ) -> Result<String, String> {
+    let max_attempts = 10;
     let base_wait = rand::thread_rng().gen_range(4.0..=6.0);
 
-    for attempt in 0_i32.. {
+    for attempt in 0_i32..max_attempts {
         if cancel.is_cancelled() {
             return Err("cancelled".into());
         }
@@ -36,11 +37,13 @@ pub async fn fetch_with_retry(
             Err(e) => debug!("{e} for {url} (attempt {attempt})"),
         }
 
-        let wait_time = (base_wait * 2_f32.powi(attempt)).min(30.0);
-        sleep(Duration::from_secs_f32(wait_time)).await;
+        if attempt + 1 < max_attempts {
+            let wait_time = (base_wait * 2_f32.powi(attempt)).min(30.0);
+            sleep(Duration::from_secs_f32(wait_time)).await;
+        }
     }
 
-    unreachable!()
+    Err(format!("failed after {max_attempts} attempts for {url}"))
 }
 
 pub async fn traverse(
@@ -67,6 +70,7 @@ pub async fn traverse(
 
     let crags_found_p = crags_found.clone();
     let routes_scraped_p = routes_scraped.clone();
+    let active_p = active.clone();
     let cancel_p = cancel.clone();
     let progress_handle = tokio::spawn(async move {
         loop {
@@ -76,7 +80,8 @@ pub async fn traverse(
             }
             let c = crags_found_p.load(Ordering::Relaxed);
             let r = routes_scraped_p.load(Ordering::Relaxed);
-            info!("{c} crags, {r} routes scraped");
+            let a = active_p.load(Ordering::Relaxed);
+            info!("{c} crags, {r} routes scraped, {a} pending");
         }
     });
 
@@ -105,7 +110,7 @@ pub async fn traverse(
             let _permit = semaphore.acquire().await.unwrap();
 
             let Ok(html) = fetch_with_retry(&client, &url, &cancel).await else {
-                debug!("cancelled fetch for {url}");
+                warn!("skipping area {url}");
                 if active.fetch_sub(1, Ordering::AcqRel) == 1 {
                     done.notify_one();
                 }
@@ -129,6 +134,7 @@ pub async fn traverse(
                     for route_url in &route_urls {
                         let Ok(route_html) = fetch_with_retry(&client, route_url, &cancel).await
                         else {
+                            warn!("skipping route {route_url}");
                             continue;
                         };
                         if let Some(route) = parse_route_page(&route_html, &route_type) {
