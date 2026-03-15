@@ -62,6 +62,13 @@ pub async fn traverse(
 
     let (work_tx, mut work_rx) = mpsc::unbounded_channel::<String>();
     let (crag_tx, mut crag_rx) = mpsc::channel::<Crag>(256);
+    let crag_collector = tokio::spawn(async move {
+        let mut crags = Vec::new();
+        while let Some(crag) = crag_rx.recv().await {
+            crags.push(crag);
+        }
+        crags
+    });
 
     work_tx.send(root_url).expect("send root URL");
 
@@ -170,13 +177,9 @@ pub async fn traverse(
     drop(work_tx);
     drop(crag_tx);
 
-    let mut crags = Vec::new();
-    while let Some(crag) = crag_rx.recv().await {
-        crags.push(crag);
-    }
-
     cancel.cancel();
     let _ = progress_handle.await;
+    let crags = crag_collector.await.unwrap_or_default();
 
     let c = crags_found.load(Ordering::Relaxed);
     let r = routes_scraped.load(Ordering::Relaxed);

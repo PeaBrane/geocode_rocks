@@ -1,5 +1,9 @@
 use crate::parse::Crag;
 
+fn votes_most_log(votes_most: u32) -> f64 {
+    (votes_most.max(1) as f64).log10()
+}
+
 pub fn write_csv(
     crags: &[Crag],
     vote_threshold: u32,
@@ -26,7 +30,7 @@ pub fn write_csv(
 
     let mut count = 0u32;
     for (crag, votes_most) in &entries {
-        let votes_most_log = (*votes_most as f64).log10();
+        let votes_most_log = votes_most_log(*votes_most);
 
         let mut sorted: Vec<_> = crag.routes.iter().collect();
         sorted.sort_by(|a, b| b.votes.cmp(&a.votes));
@@ -51,4 +55,14 @@ pub fn write_csv(
     wtr.flush()?;
     tracing::info!("{count} crags written to {path}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::votes_most_log;
+
+    #[test]
+    fn zero_votes_log_is_finite() {
+        assert_eq!(votes_most_log(0), 0.0);
+    }
 }

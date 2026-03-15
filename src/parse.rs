@@ -40,6 +40,10 @@ static ROUTE_TABLE_SELECTOR: LazyLock<Selector> =
 static GPS_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"GPS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)").unwrap());
 
+fn extract_grade_text(el: scraper::ElementRef<'_>) -> String {
+    el.text().next().unwrap_or("").trim().to_string()
+}
+
 fn find_review_count(value: &Value) -> Option<u32> {
     match value {
         Value::Object(map) => {
@@ -109,7 +113,7 @@ pub fn parse_area_page(html: &str, route_type: &str) -> Option<AreaPage> {
 
         let type_classes: &[&str] = match route_type {
             "boulder" => &["Boulder"],
-            "rope" => &["Trad", "Sport"],
+            "rope" => &["Trad", "Sport", "Toprope"],
             "trad" => &["Trad"],
             "sport" => &["Sport"],
             _ => &["Boulder"],
@@ -180,12 +184,7 @@ pub fn parse_route_page(html: &str, route_type: &str) -> Option<Route> {
 
     let grades: Vec<String> = Selector::parse("span.rateYDS, span.rateHueco")
         .ok()
-        .map(|sel| {
-            document
-                .select(&sel)
-                .map(|el| el.text().collect::<String>().trim().to_string())
-                .collect()
-        })
+        .map(|sel| document.select(&sel).map(extract_grade_text).collect())
         .unwrap_or_default();
 
     let grade = if route_type == "boulder" {
@@ -352,5 +351,49 @@ mod tests {
         assert_eq!(grade_to_numeric("5.10a"), Some(10.0));
         assert_eq!(grade_to_numeric("5.10d"), Some(10.75));
         assert_eq!(grade_to_numeric("5.12b"), Some(12.25));
+    }
+
+    #[test]
+    fn rope_filter_includes_toprope() {
+        let html = r#"
+        <html><body>
+            <h1> Test Wall </h1>
+            <table id="left-nav-route-table">
+                <tr><td><a href="https://www.mountainproject.com/route/111/trad-route">Trad Route</a></td><td><span class="route-type Trad"><span class="rateYDS">5.8</span></span></td></tr>
+                <tr><td><a href="https://www.mountainproject.com/route/222/toprope-route">Toprope Route</a></td><td><span class="route-type Toprope"><span class="rateYDS">5.7</span></span></td></tr>
+            </table>
+            <div>GPS: 34.0522, -118.2437</div>
+        </body></html>
+        "#;
+        let page = parse_area_page(html, "rope").unwrap();
+        let AreaPage::Leaf { route_urls, .. } = page else {
+            panic!("expected leaf");
+        };
+        assert_eq!(route_urls.len(), 2);
+        assert!(route_urls.iter().any(|url| url.contains("trad-route")));
+        assert!(route_urls.iter().any(|url| url.contains("toprope-route")));
+    }
+
+    #[test]
+    fn route_grade_ignores_nested_labels() {
+        let html = r##"
+        <html><head>
+            <script type="application/ld+json">
+            {
+                "@type": "LocalBusiness",
+                "name": "Nested Label Route",
+                "aggregateRating": {
+                    "@type": "AggregateRating",
+                    "ratingValue": "4.0",
+                    "reviewCount": "12"
+                }
+            }
+            </script>
+        </head><body>
+            <span class="rateYDS">V5 <a href="#"><span class="small">YDS</span></a></span>
+        </body></html>
+        "##;
+        let route = parse_route_page(html, "boulder").unwrap();
+        assert_eq!(route.grade, "V5");
     }
 }
