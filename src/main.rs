@@ -7,8 +7,10 @@ use std::path::Path;
 
 use clap::Parser;
 use tokio_util::sync::CancellationToken;
-use tracing::error;
+use tracing::{error, warn};
 use tracing_subscriber::EnvFilter;
+
+use crate::parse::RouteType;
 
 #[derive(Parser)]
 #[command(
@@ -20,8 +22,8 @@ struct Cli {
     area_url: String,
 
     /// Filter by route type
-    #[arg(long = "type", default_value = "boulder")]
-    route_type: String,
+    #[arg(long = "type", value_enum, default_value_t = RouteType::Boulder)]
+    route_type: RouteType,
 
     /// Minimum votes to include a crag
     #[arg(long, default_value_t = 2)]
@@ -57,18 +59,33 @@ async fn main() {
     let cancel_signal = cancel.clone();
     tokio::spawn(async move {
         tokio::signal::ctrl_c().await.ok();
-        eprintln!("\ninterrupted, shutting down...");
+        eprintln!("\ninterrupted, shutting down (Ctrl-C again to force quit)...");
         cancel_signal.cancel();
+        tokio::signal::ctrl_c().await.ok();
+        std::process::exit(130);
     });
 
-    let crags = traverse::traverse(cli.area_url.clone(), cli.route_type, cancel).await;
+    let crags = traverse::traverse(cli.area_url.clone(), cli.route_type, cancel.clone()).await;
 
     let stem = cli
         .output
         .unwrap_or_else(|| default_output_stem(&cli.area_url));
     let stem = Path::new(&stem).with_extension("");
-    let csv_path = stem.with_extension("csv").to_string_lossy().into_owned();
-    let kml_path = stem.with_extension("kml").to_string_lossy().into_owned();
+    // An interrupted run is written alongside, not over, the last complete export.
+    let ext_prefix = if cancel.is_cancelled() {
+        warn!("interrupted: writing partial results");
+        "partial."
+    } else {
+        ""
+    };
+    let csv_path = stem
+        .with_extension(format!("{ext_prefix}csv"))
+        .to_string_lossy()
+        .into_owned();
+    let kml_path = stem
+        .with_extension(format!("{ext_prefix}kml"))
+        .to_string_lossy()
+        .into_owned();
 
     if let Err(e) = output::write_csv(&crags, cli.vote_threshold, &csv_path) {
         error!("writing CSV: {e}");
@@ -85,15 +102,12 @@ async fn main() {
 mod tests {
     use tokio_util::sync::CancellationToken;
 
-    use crate::parse::parse_route_page;
-    use crate::traverse::fetch_with_retry;
+    use crate::parse::{parse_route_page, RouteType};
+    use crate::traverse::{build_client, fetch_with_retry};
 
     #[tokio::test]
     async fn scrape_midnight_lightning() {
-        let client = reqwest::Client::builder()
-            .user_agent("geocode-rocks/0.2")
-            .build()
-            .unwrap();
+        let client = build_client();
         let cancel = CancellationToken::new();
         let html = fetch_with_retry(
             &client,
@@ -102,12 +116,13 @@ mod tests {
         )
         .await
         .unwrap();
-        let route = parse_route_page(&html, "boulder").unwrap();
+        let route = parse_route_page(&html, RouteType::Boulder).unwrap();
         assert!(
             route.votes >= 108,
             "expected >= 108 votes, got {}",
             route.votes
         );
         assert_eq!(route.name, "Midnight Lightning");
+        assert_eq!(route.grade, "V8");
     }
 }

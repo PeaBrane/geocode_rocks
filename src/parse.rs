@@ -1,8 +1,44 @@
+use std::str::FromStr;
 use std::sync::LazyLock;
 
+use clap::ValueEnum;
 use regex::Regex;
 use scraper::{Html, Selector};
-use serde_json::Value;
+use serde_json::{Map, Value};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RouteType {
+    Boulder,
+    Rope,
+    Trad,
+    Sport,
+}
+
+impl RouteType {
+    /// Matches the route-type badge inside a left-nav route table row.
+    fn row_filter(self) -> &'static Selector {
+        static BOULDER: LazyLock<Selector> = LazyLock::new(|| selector("span.route-type.Boulder"));
+        static ROPE: LazyLock<Selector> = LazyLock::new(|| {
+            selector("span.route-type.Trad, span.route-type.Sport, span.route-type.Toprope")
+        });
+        static TRAD: LazyLock<Selector> = LazyLock::new(|| selector("span.route-type.Trad"));
+        static SPORT: LazyLock<Selector> = LazyLock::new(|| selector("span.route-type.Sport"));
+
+        match self {
+            Self::Boulder => &BOULDER,
+            Self::Rope => &ROPE,
+            Self::Trad => &TRAD,
+            Self::Sport => &SPORT,
+        }
+    }
+
+    fn grade_prefix(self) -> &'static str {
+        match self {
+            Self::Boulder => "V",
+            Self::Rope | Self::Trad | Self::Sport => "5.",
+        }
+    }
+}
 
 pub struct Route {
     pub name: String,
@@ -31,11 +67,27 @@ pub enum AreaPage {
     },
 }
 
-static LD_JSON_SELECTOR: LazyLock<Selector> =
-    LazyLock::new(|| Selector::parse(r#"script[type="application/ld+json"]"#).unwrap());
+fn selector(css: &str) -> Selector {
+    Selector::parse(css).unwrap()
+}
 
+static LD_JSON_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector(r#"script[type="application/ld+json"]"#));
 static ROUTE_TABLE_SELECTOR: LazyLock<Selector> =
-    LazyLock::new(|| Selector::parse(r#"table#left-nav-route-table"#).unwrap());
+    LazyLock::new(|| selector("table#left-nav-route-table"));
+static ROUTE_ROW_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector("table#left-nav-route-table tr"));
+static ROUTE_LINK_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector(r#"a[href*="/route/"]"#));
+static CHILD_AREA_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector(r#"div.lef-nav-row a[href*="/area/"]"#));
+static TITLE_SELECTOR: LazyLock<Selector> = LazyLock::new(|| selector("h1"));
+static DETAILS_ROW_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector("table.description-details tr"));
+static GRADE_SELECTOR: LazyLock<Selector> =
+    LazyLock::new(|| selector("span.rateYDS, span.rateHueco"));
+
+const EMPTY_AREA_MARKER: &str = "This area is empty.";
 
 static GPS_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"GPS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)").unwrap());
@@ -44,168 +96,121 @@ fn extract_grade_text(el: scraper::ElementRef<'_>) -> String {
     el.text().next().unwrap_or("").trim().to_string()
 }
 
-fn find_review_count(value: &Value) -> Option<u32> {
+fn find_typed<'a>(value: &'a Value, ty: &str) -> Option<&'a Map<String, Value>> {
     match value {
-        Value::Object(map) => {
-            if map.get("@type").and_then(Value::as_str) == Some("AggregateRating") {
-                let count = map.get("reviewCount").and_then(Value::as_str)?;
-                return count.parse().ok();
-            }
-            map.values().find_map(find_review_count)
-        }
-        Value::Array(arr) => arr.iter().find_map(find_review_count),
+        Value::Object(map) if map.get("@type").and_then(Value::as_str) == Some(ty) => Some(map),
+        Value::Object(map) => map.values().find_map(|v| find_typed(v, ty)),
+        Value::Array(arr) => arr.iter().find_map(|v| find_typed(v, ty)),
         _ => None,
     }
 }
 
-fn find_rating_value(value: &Value) -> Option<f32> {
+/// JSON-LD numeric fields may be encoded either as strings or as JSON numbers.
+fn parse_json_number<T: FromStr>(value: &Value) -> Option<T> {
     match value {
-        Value::Object(map) => {
-            if map.get("@type").and_then(Value::as_str) == Some("AggregateRating") {
-                let rating = map.get("ratingValue").and_then(Value::as_str)?;
-                return rating.parse().ok();
-            }
-            map.values().find_map(find_rating_value)
-        }
-        Value::Array(arr) => arr.iter().find_map(find_rating_value),
+        Value::String(s) => s.trim().parse().ok(),
+        Value::Number(n) => n.to_string().parse().ok(),
         _ => None,
     }
 }
 
-fn find_ld_name(value: &Value) -> Option<String> {
-    match value {
-        Value::Object(map) => {
-            if map.get("@type").and_then(Value::as_str) == Some("LocalBusiness") {
-                return map.get("name").and_then(Value::as_str).map(String::from);
-            }
-            map.values().find_map(find_ld_name)
-        }
-        Value::Array(arr) => arr.iter().find_map(find_ld_name),
-        _ => None,
-    }
+fn parse_gps(document: &Html) -> Option<(f64, f64)> {
+    document.select(&DETAILS_ROW_SELECTOR).find_map(|row| {
+        let text = row.text().collect::<String>();
+        let caps = GPS_REGEX.captures(&text)?;
+        Some((caps[1].parse().ok()?, caps[2].parse().ok()?))
+    })
 }
 
-pub fn parse_area_page(html: &str, route_type: &str) -> Option<AreaPage> {
+pub fn parse_area_page(html: &str, route_type: RouteType) -> Result<AreaPage, &'static str> {
     let document = Html::parse_document(html);
 
-    let has_route_table = document.select(&ROUTE_TABLE_SELECTOR).next().is_some();
-
-    if has_route_table {
-        let body_text = document.root_element().text().collect::<String>();
-        let caps = GPS_REGEX.captures(&body_text)?;
-        let lat: f64 = caps[1].parse().ok()?;
-        let lon: f64 = caps[2].parse().ok()?;
-
-        let title_sel = Selector::parse("h1").unwrap();
-        let crag_name = document
-            .select(&title_sel)
-            .next()
-            .map(|el| {
-                el.text()
-                    .collect::<String>()
-                    .trim()
-                    .trim_end_matches("Climbing")
-                    .trim_end_matches("Bouldering")
-                    .trim()
-                    .to_string()
-            })
-            .unwrap_or_default();
-
-        let type_classes: &[&str] = match route_type {
-            "boulder" => &["Boulder"],
-            "rope" => &["Trad", "Sport", "Toprope"],
-            "trad" => &["Trad"],
-            "sport" => &["Sport"],
-            _ => &["Boulder"],
-        };
-
-        let row_sel = Selector::parse("table#left-nav-route-table tr").unwrap();
-        let link_sel = Selector::parse("a[href*=\"/route/\"]").unwrap();
-
-        let mut route_urls = Vec::new();
-        for row in document.select(&row_sel) {
-            let matches_type = type_classes.iter().any(|tc| {
-                let sel_str = format!("span.route-type.{tc}");
-                let sel = Selector::parse(&sel_str).unwrap();
-                row.select(&sel).next().is_some()
-            });
-            if !matches_type {
-                continue;
-            }
-            if let Some(link) = row.select(&link_sel).next() {
-                if let Some(href) = link.value().attr("href") {
-                    route_urls.push(href.to_string());
-                }
-            }
-        }
-
-        Some(AreaPage::Leaf {
-            crag_name,
-            lat,
-            lon,
-            route_urls,
-        })
-    } else {
-        let area_link_sel = Selector::parse("div.lef-nav-row a[href*=\"/area/\"]").unwrap();
+    if document.select(&ROUTE_TABLE_SELECTOR).next().is_none() {
         let child_urls: Vec<String> = document
-            .select(&area_link_sel)
+            .select(&CHILD_AREA_SELECTOR)
             .filter_map(|el| el.value().attr("href").map(String::from))
             .collect();
-
-        Some(AreaPage::Branch { child_urls })
+        // Anything else without children is not an area page (e.g. a block or interstitial page).
+        if child_urls.is_empty() && !html.contains(EMPTY_AREA_MARKER) {
+            return Err("no sub-areas or route table");
+        }
+        return Ok(AreaPage::Branch { child_urls });
     }
+
+    let (lat, lon) = parse_gps(&document).ok_or("missing GPS")?;
+
+    let crag_name = document
+        .select(&TITLE_SELECTOR)
+        .next()
+        .map(|el| {
+            el.text()
+                .collect::<String>()
+                .trim()
+                .trim_end_matches("Climbing")
+                .trim_end_matches("Bouldering")
+                .trim()
+                .to_string()
+        })
+        .unwrap_or_default();
+
+    let route_urls = document
+        .select(&ROUTE_ROW_SELECTOR)
+        .filter(|row| row.select(route_type.row_filter()).next().is_some())
+        .filter_map(|row| {
+            let link = row.select(&ROUTE_LINK_SELECTOR).next()?;
+            link.value().attr("href").map(String::from)
+        })
+        .collect();
+
+    Ok(AreaPage::Leaf {
+        crag_name,
+        lat,
+        lon,
+        route_urls,
+    })
 }
 
-pub fn parse_route_page(html: &str, route_type: &str) -> Option<Route> {
+pub fn parse_route_page(html: &str, route_type: RouteType) -> Option<Route> {
     let document = Html::parse_document(html);
 
-    let mut review_count = None;
-    let mut rating_value = None;
-    let mut ld_name = None;
+    let mut name = None;
+    let mut votes = None;
+    let mut stars = None;
 
     for el in document.select(&LD_JSON_SELECTOR) {
         let Ok(json) = serde_json::from_str::<Value>(&el.inner_html()) else {
             continue;
         };
-        if review_count.is_none() {
-            review_count = find_review_count(&json);
+        if name.is_none() {
+            name = find_typed(&json, "LocalBusiness")
+                .and_then(|map| map.get("name")?.as_str())
+                .map(String::from);
         }
-        if rating_value.is_none() {
-            rating_value = find_rating_value(&json);
-        }
-        if ld_name.is_none() {
-            ld_name = find_ld_name(&json);
+        if let Some(rating) = find_typed(&json, "AggregateRating") {
+            votes = votes.or_else(|| parse_json_number(rating.get("reviewCount")?));
+            stars = stars.or_else(|| parse_json_number(rating.get("ratingValue")?));
         }
     }
 
-    let name = ld_name.unwrap_or_default();
-    let votes = review_count.unwrap_or(0);
-    let stars = rating_value.unwrap_or(0.0);
+    // Without JSON-LD this is not a real route page (e.g. a block or interstitial page).
+    let name = name?;
 
-    let grades: Vec<String> = Selector::parse("span.rateYDS, span.rateHueco")
-        .ok()
-        .map(|sel| document.select(&sel).map(extract_grade_text).collect())
+    let grades: Vec<String> = document
+        .select(&GRADE_SELECTOR)
+        .map(extract_grade_text)
+        .collect();
+    let grade = grades
+        .iter()
+        .find(|g| g.starts_with(route_type.grade_prefix()))
+        .or(grades.first())
+        .cloned()
         .unwrap_or_default();
-
-    let grade = if route_type == "boulder" {
-        grades
-            .iter()
-            .find(|g| g.starts_with('V'))
-            .or(grades.first())
-    } else {
-        grades
-            .iter()
-            .find(|g| g.starts_with("5."))
-            .or(grades.first())
-    }
-    .cloned()
-    .unwrap_or_default();
 
     Some(Route {
         name,
         grade,
-        stars,
-        votes,
+        stars: stars.unwrap_or(0.0),
+        votes: votes.unwrap_or(0),
     })
 }
 
@@ -264,7 +269,7 @@ mod tests {
             <div class="lef-nav-row"><a href="https://www.mountainproject.com/area/456/child-b">Child B</a></div>
         </body></html>
         "#;
-        let page = parse_area_page(html, "boulder").unwrap();
+        let page = parse_area_page(html, RouteType::Boulder).unwrap();
         let AreaPage::Branch { child_urls } = page else {
             panic!("expected branch");
         };
@@ -274,18 +279,53 @@ mod tests {
     }
 
     #[test]
+    fn empty_area_is_an_empty_branch() {
+        let html = r#"
+        <html><body>
+            <h1>Golf Course Boulder</h1>
+            <div class="my-1">
+                This area is empty.
+                Areas can contain sub-areas or routes, <strong>but not both</strong>.
+            </div>
+        </body></html>
+        "#;
+        let page = parse_area_page(html, RouteType::Boulder).unwrap();
+        let AreaPage::Branch { child_urls } = page else {
+            panic!("expected branch");
+        };
+        assert!(child_urls.is_empty());
+    }
+
+    #[test]
+    fn non_area_page_is_rejected() {
+        let html = r#"
+        <html><body>
+            <h1>Too Many Requests</h1>
+            <p>Please slow down.</p>
+        </body></html>
+        "#;
+        assert!(parse_area_page(html, RouteType::Boulder).is_err());
+    }
+
+    #[test]
     fn leaf_area() {
         let html = r#"
         <html><body>
             <h1> Test Crag </h1>
+            <table class="description-details">
+                <tr><td>Elevation:</td><td>3,998 ft</td></tr>
+                <tr><td>GPS:</td><td>
+                    34.0522, -118.2437 <br />
+                    <a href="http://maps.google.com/maps?q=34.0522,-118.2437">Google Map</a>
+                </td></tr>
+            </table>
             <table id="left-nav-route-table">
                 <tr><td><a href="https://www.mountainproject.com/route/111/route-a">Route A</a></td><td><span class="route-type Boulder">V3</span></td></tr>
                 <tr><td><a href="https://www.mountainproject.com/route/222/route-b">Route B</a></td><td><span class="route-type Boulder">V5</span></td></tr>
             </table>
-            <div>GPS: 34.0522, -118.2437</div>
         </body></html>
         "#;
-        let page = parse_area_page(html, "boulder").unwrap();
+        let page = parse_area_page(html, RouteType::Boulder).unwrap();
         let AreaPage::Leaf {
             crag_name,
             lat,
@@ -321,11 +361,44 @@ mod tests {
             <span class="rateHueco">V5</span>
         </body></html>
         "#;
-        let route = parse_route_page(html, "boulder").unwrap();
+        let route = parse_route_page(html, RouteType::Boulder).unwrap();
         assert_eq!(route.name, "Test Route");
         assert_eq!(route.votes, 42);
         assert!((route.stars - 3.5).abs() < 0.01);
         assert_eq!(route.grade, "V5");
+    }
+
+    #[test]
+    fn route_with_numeric_rating_fields() {
+        let html = r#"
+        <html><head>
+            <script type="application/ld+json">
+            {
+                "@type": "LocalBusiness",
+                "name": "Numeric Route",
+                "aggregateRating": {
+                    "@type": "AggregateRating",
+                    "ratingValue": 2.5,
+                    "reviewCount": 17
+                }
+            }
+            </script>
+        </head><body></body></html>
+        "#;
+        let route = parse_route_page(html, RouteType::Boulder).unwrap();
+        assert_eq!(route.votes, 17);
+        assert!((route.stars - 2.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn route_without_ld_json_is_rejected() {
+        let html = r#"
+        <html><body>
+            <h1>Access Denied</h1>
+            <span class="rateYDS">V4</span>
+        </body></html>
+        "#;
+        assert!(parse_route_page(html, RouteType::Boulder).is_none());
     }
 
     #[test]
@@ -358,14 +431,17 @@ mod tests {
         let html = r#"
         <html><body>
             <h1> Test Wall </h1>
+            <table class="description-details">
+                <tr><td>GPS:</td><td>34.0522, -118.2437</td></tr>
+            </table>
             <table id="left-nav-route-table">
                 <tr><td><a href="https://www.mountainproject.com/route/111/trad-route">Trad Route</a></td><td><span class="route-type Trad"><span class="rateYDS">5.8</span></span></td></tr>
                 <tr><td><a href="https://www.mountainproject.com/route/222/toprope-route">Toprope Route</a></td><td><span class="route-type Toprope"><span class="rateYDS">5.7</span></span></td></tr>
+                <tr><td><a href="https://www.mountainproject.com/route/333/boulder-problem">Boulder Problem</a></td><td><span class="route-type Boulder"><span class="rateYDS">V2</span></span></td></tr>
             </table>
-            <div>GPS: 34.0522, -118.2437</div>
         </body></html>
         "#;
-        let page = parse_area_page(html, "rope").unwrap();
+        let page = parse_area_page(html, RouteType::Rope).unwrap();
         let AreaPage::Leaf { route_urls, .. } = page else {
             panic!("expected leaf");
         };
@@ -393,7 +469,7 @@ mod tests {
             <span class="rateYDS">V5 <a href="#"><span class="small">YDS</span></a></span>
         </body></html>
         "##;
-        let route = parse_route_page(html, "boulder").unwrap();
+        let route = parse_route_page(html, RouteType::Boulder).unwrap();
         assert_eq!(route.grade, "V5");
     }
 }

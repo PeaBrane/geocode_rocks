@@ -5,15 +5,13 @@ use crate::parse::{grade_to_numeric, Crag};
 
 struct CragStats {
     votes_most: u32,
-    grade_of_most_popular: f64,
+    grade_of_most_popular: Option<f64>,
 }
 
 fn crag_stats(crag: &Crag) -> CragStats {
     let most_popular = crag.routes.iter().max_by_key(|r| r.votes);
     let votes_most = most_popular.map_or(0, |r| r.votes);
-    let grade_of_most_popular = most_popular
-        .and_then(|r| grade_to_numeric(&r.grade))
-        .unwrap_or(0.0);
+    let grade_of_most_popular = most_popular.and_then(|r| grade_to_numeric(&r.grade));
     CragStats {
         votes_most,
         grade_of_most_popular,
@@ -32,12 +30,13 @@ fn min_max_normalize(val: f64, min: f64, max: f64) -> f64 {
 }
 
 /// KML color format: aabbggrr (hex)
-/// grade_t: 0=easy(blue) to 1=hard(red)
+/// grade_t: 0=easy(blue) to 1=hard(red); None (unknown grade) = gray
 /// pop_t: 0=unpopular(transparent) to 1=popular(opaque)
-fn kml_color(grade_t: f64, pop_t: f64) -> String {
-    let r = lerp(grade_t, 0.0, 255.0) as u8;
-    let b = lerp(grade_t, 255.0, 0.0) as u8;
-    let g = 0_u8;
+fn kml_color(grade_t: Option<f64>, pop_t: f64) -> String {
+    let (r, g, b) = match grade_t {
+        Some(t) => (lerp(t, 0.0, 255.0) as u8, 0_u8, lerp(t, 255.0, 0.0) as u8),
+        None => (128, 128, 128),
+    };
     // Alpha: min 40 (so even unpopular pins are slightly visible), max 255
     let a = lerp(pop_t, 40.0, 255.0) as u8;
     format!("{a:02x}{b:02x}{g:02x}{r:02x}")
@@ -67,15 +66,10 @@ pub fn write_kml(
     // Sort ascending by votes so popular pins render on top (last in KML = on top)
     entries.sort_by_key(|(_, s)| s.votes_most);
 
-    // Compute normalization ranges from filtered set
-    let grade_min = entries
-        .iter()
-        .map(|(_, s)| s.grade_of_most_popular)
-        .fold(f64::INFINITY, f64::min);
-    let grade_max = entries
-        .iter()
-        .map(|(_, s)| s.grade_of_most_popular)
-        .fold(f64::NEG_INFINITY, f64::max);
+    // Compute normalization ranges from filtered set; unknown grades don't stretch the range
+    let known_grades = entries.iter().filter_map(|(_, s)| s.grade_of_most_popular);
+    let grade_min = known_grades.clone().fold(f64::INFINITY, f64::min);
+    let grade_max = known_grades.fold(f64::NEG_INFINITY, f64::max);
 
     let log_votes: Vec<f64> = entries
         .iter()
@@ -97,7 +91,9 @@ pub fn write_kml(
     writeln!(buf, "  </Schema>")?;
 
     for (i, ((crag, stats), lv)) in entries.iter().zip(log_votes.iter()).enumerate() {
-        let grade_t = min_max_normalize(stats.grade_of_most_popular, grade_min, grade_max);
+        let grade_t = stats
+            .grade_of_most_popular
+            .map(|g| min_max_normalize(g, grade_min, grade_max));
         let pop_t = min_max_normalize(*lv, log_min, log_max);
         let color = kml_color(grade_t, pop_t);
 
