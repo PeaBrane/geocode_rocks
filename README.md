@@ -44,6 +44,6 @@ Given a root area URL, the tool does a parallel BFS of the Mountain Project area
 - **Leaf areas** (crags) list routes directly and have GPS coordinates
 - Each **route page** is scraped for name, grade, stars, and vote count from JSON-LD
 
-At most 10 requests are in flight at once, and route pages within a crag are fetched in parallel. Rate limits (429), server errors, and network errors are retried with exponential backoff (up to 10 attempts); other HTTP errors fail immediately. Pages that don't look like Mountain Project area or route pages are skipped with a warning.
+A single driver loop owns the crawl frontier: a queue of area pages plus a queue of route pages for crags already discovered, which is served first so crags complete before the crawl fans out further. At most 10 requests are in flight or waiting to retry at once. Rate limits (429/503), other server errors, and network errors are retried with exponential backoff (up to 10 attempts), and a retried page goes back to the head of its queue; a 429 or 503 also pauses all new requests until its backoff elapses. Other HTTP errors fail immediately. Pages that don't look like Mountain Project area or route pages are skipped with a warning.
 
 Ctrl-C cancels in-flight requests and writes the crags completed so far to `<stem>.partial.csv` and `<stem>.partial.kml`, leaving any previous complete export untouched. Press Ctrl-C again to quit immediately.

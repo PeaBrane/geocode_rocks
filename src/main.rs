@@ -103,16 +103,14 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     use crate::parse::{parse_route_page, RouteType};
-    use crate::traverse::{build_client, fetch_with_retry};
+    use crate::traverse::{build_client, fetch, traverse};
 
     #[tokio::test]
     async fn scrape_midnight_lightning() {
         let client = build_client();
-        let cancel = CancellationToken::new();
-        let html = fetch_with_retry(
+        let html = fetch(
             &client,
             "https://www.mountainproject.com/route/105835104/midnight-lightning",
-            &cancel,
         )
         .await
         .unwrap();
@@ -124,5 +122,22 @@ mod tests {
         );
         assert_eq!(route.name, "Midnight Lightning");
         assert_eq!(route.grade, "V8");
+    }
+
+    #[tokio::test]
+    async fn traverse_single_crag() {
+        let crags = traverse(
+            "https://www.mountainproject.com/area/114405623/tall-boy".into(),
+            RouteType::Boulder,
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(crags.len(), 1);
+        let crag = &crags[0];
+        assert_eq!(crag.name, "Tall Boy");
+        assert!((crag.latitude - 38.9).abs() < 0.2 && (crag.longitude + 120.0).abs() < 0.2);
+        assert!(crag.routes.len() >= 4, "got {} routes", crag.routes.len());
+        let tall_boy = crag.routes.iter().find(|r| r.name == "Tall Boy").unwrap();
+        assert_eq!(tall_boy.grade, "V4");
     }
 }
