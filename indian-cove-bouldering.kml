@@ -1,0 +1,351 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+  <name>geocode-rocks</name>
+  <Schema name="CragData" id="CragData">
+    <SimpleField type="float" name="votes_most_log"><displayName>votes_most_log</displayName></SimpleField>
+  </Schema>
+  <Style id="s0">
+    <IconStyle>
+      <color>288d0071</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Transition Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/107686867/transition-boulder<br/>Transition Assistance (V1 YDS 1.5 2)<br/>Transition Assistance Direct (V0 YDS 1 1)]]></description>
+    <styleUrl>#s0</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.1157,34.1181,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s1">
+    <IconStyle>
+      <color>280000ff</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Group Camp 8 Boulders</name>
+    <description><![CDATA[https://www.mountainproject.com/area/200413408/group-camp-8-boulders<br/>Dream Police (V3-4 YDS 3 2)<br/>Paradise City Dyno (V1 YDS 2 1)]]></description>
+    <styleUrl>#s1</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.16292,34.09659,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s2">
+    <IconStyle>
+      <color>28ff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Callous Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/108036887/callous-boulder<br/>Callous Crack (V-easy YDS 1 2)<br/>Callous Face (V-easy YDS 1 2)<br/>Calloused and Committed (V2 YDS 2 1)]]></description>
+    <styleUrl>#s2</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15031,34.09428,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s3">
+    <IconStyle>
+      <color>28ff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Group Camp 5 Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/122249771/group-camp-5-boulder<br/>Unnamed .4 (V-easy YDS 2 2)<br/>Unnamed .8 (V-easy YDS 2 2)<br/>Unnamed .9 (V-easy YDS 1 2)<br/>Unnamed V0 (V0 YDS 2 1)<br/>Unnamed V0 (V0 YDS 2 1)<br/>Wait a Minute (V0+ YDS 3 1)]]></description>
+    <styleUrl>#s3</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.16107,34.09674,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s4">
+    <IconStyle>
+      <color>28d4002a</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Lower Wash Boulder 2</name>
+    <description><![CDATA[https://www.mountainproject.com/area/123803156/lower-wash-boulder-2<br/>Unnamed (V3 YDS 2 2)<br/>Unnamed 17 (V0- YDS 2.5 2)<br/>Runnel (V-easy YDS 2 1)<br/>T-N-T Low Start (V6 YDS 3 1)<br/>Tri-Nitro-Tuolumne (… of Josh!) (V4 YDS 3 1)<br/>Unnamed 16 (V-easy YDS 2 1)<br/>Unnamed 19 (V0 YDS 2 1)]]></description>
+    <styleUrl>#s4</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.1389,34.08435,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s5">
+    <IconStyle>
+      <color>285500aa</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Cumom Rocks</name>
+    <description><![CDATA[https://www.mountainproject.com/area/107785290/cumom-rocks<br/>Latter Day Sinner (V2 YDS 1.5 2)<br/>Nephi's Traverse (V0 YDS -1 0)<br/>Step up to Akish (V0 YDS -1 0)]]></description>
+    <styleUrl>#s5</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.3010</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15609,34.09981,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s6">
+    <IconStyle>
+      <color>46c60038</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Cheek Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/118309982/cheek-boulder<br/>A Hearty Handful of Cheek (V0 YDS 1.3 3)]]></description>
+    <styleUrl>#s6</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.4771</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15601,34.09971,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s7">
+    <IconStyle>
+      <color>46ff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>The Ogre</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106646524/the-ogre<br/>Wandering n00b (V-easy YDS 1.3 3)<br/>Not So High (V-easy YDS 1 2)]]></description>
+    <styleUrl>#s7</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.4771</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15417,34.09437,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s8">
+    <IconStyle>
+      <color>46ff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Curelom Rock</name>
+    <description><![CDATA[https://www.mountainproject.com/area/107785210/curelom-rock<br/>Filthy Fountain (V-easy YDS 1 3)<br/>Brass Plates (V-easy YDS 1 2)<br/>Shazer's Crack (V0 YDS 1.5 2)<br/>Sons of Ishmael (V0 YDS 1.5 2)<br/>Tree of Life (V0 YDS 1.5 2)<br/>Laman's Crack (V0 YDS 0 1)<br/>Lemuel's crack (V0 YDS 0 1)<br/>Sunstone Crack (V-easy YDS 1 1)<br/>The Iron Rod (V0 YDS -1 0)<br/>Liahona (V0 YDS -1 0)]]></description>
+    <styleUrl>#s8</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.4771</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15672,34.09963,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s9">
+    <IconStyle>
+      <color>5bff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Kya's Krag</name>
+    <description><![CDATA[https://www.mountainproject.com/area/107469064/kyas-krag<br/>Smush Smush (V-easy YDS 1.8 4)<br/>Wascally Wabbits (V0-1 YDS 1.7 3)]]></description>
+    <styleUrl>#s9</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.6021</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.11737,34.11976,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s10">
+    <IconStyle>
+      <color>5bc60038</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>The Rats Ass</name>
+    <description><![CDATA[https://www.mountainproject.com/area/123806369/the-rats-ass<br/>The Great Rat Wall Traverse (V0 YDS 2.8 4)]]></description>
+    <styleUrl>#s10</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.6021</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15367,34.09275,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s11">
+    <IconStyle>
+      <color>6cff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Tuolumne Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106669279/tuolumne-boulder<br/>East Face Center (V-easy YDS 1.6 5)<br/>East Face Left (V-easy YDS 1.3 4)<br/>East Face Right (V-easy YDS 1.3 3)<br/>Gromboppo (V1-2 YDS 2.7 3)<br/>North Face Left Stand (V1 YDS 2 2)<br/>Northeast Arête (V1 YDS 3 1)]]></description>
+    <styleUrl>#s11</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.6990</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.13935,34.08722,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s12">
+    <IconStyle>
+      <color>6c5500aa</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Feudal Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106648546/feudal-boulder<br/>Serf's Up (V2 YDS 2.4 5)<br/>Vassal Lean (V4 YDS 2.5 2)<br/>Feoffee (V-easy YDS 1 1)]]></description>
+    <styleUrl>#s12</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.6990</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15334,34.09292,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s13">
+    <IconStyle>
+      <color>6cff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Picnic Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106638388/picnic-boulder<br/>Picnic (V-easy YDS 0.8 5)<br/>Ant Line (V-easy YDS 1 3)<br/>No Picnic (V3 YDS 2 1)<br/>Try-Tip Sandwich (V1 YDS 2 1)<br/>Whole Lotta Nothing (V2 YDS 2 1)]]></description>
+    <styleUrl>#s13</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">0.6990</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15211,34.0919,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s14">
+    <IconStyle>
+      <color>b35500aa</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Anvil Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106646529/anvil-boulder<br/>Strength of Steel (V2 YDS 2.6 13)<br/>Forged in Fire (V1 YDS 2.5 10)<br/>Free as the Wind (V1 YDS 1.8 5)<br/>Winged Assassins (V1 YDS 2.2 5)<br/>Shadow Zone (V0 YDS 1.5 2)]]></description>
+    <styleUrl>#s14</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">1.1139</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15423,34.09439,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s15">
+    <IconStyle>
+      <color>b8c60038</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Group Camp 1 Boulders</name>
+    <description><![CDATA[https://www.mountainproject.com/area/107215251/group-camp-1-boulders<br/>Right Arete (V0 YDS 2.1 14)<br/>Left Arete (V-easy YDS 1.1 9)<br/>West Face Center (V-easy YDS 1.5 8)<br/>West Face Left (V-easy YDS 1.4 7)<br/>West Face Right (V0- YDS 1.2 6)<br/>North Face (V-easy YDS 1.7 3)]]></description>
+    <styleUrl>#s15</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">1.1461</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.16531,34.09705,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s16">
+    <IconStyle>
+      <color>c2ff0000</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Campfire Crag Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106643421/campfire-crag-boulder<br/>South Face Right (V-easy YDS 1.7 16)<br/>Kindling (V0- YDS 1.7 15)<br/>South Face Center (V-easy YDS 1.3 13)<br/>Fire Dance (V-easy YDS 1.5 11)<br/>South Face Left (V0- YDS 1.6 10)<br/>Embers (V2 YDS 1.6 5)<br/>Firebug (V3 YDS 1 1)<br/>Firefly (V4 YDS 2 1)<br/>Smores (V3+ YDS 1 1)]]></description>
+    <styleUrl>#s16</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">1.2041</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15859,34.09495,0</coordinates>
+    </Point>
+  </Placemark>
+  <Style id="s17">
+    <IconStyle>
+      <color>ff1c00e2</color>
+      <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
+    </IconStyle>
+  </Style>
+  <Placemark>
+    <name>Pixie Boulder</name>
+    <description><![CDATA[https://www.mountainproject.com/area/106399801/pixie-boulder<br/>Monkey Gone to Heaven (V3 YDS 2.4 36)<br/>Pixie Dust (V1 YDS 2.4 31)<br/>Velouria (V0 YDS 2.1 30)<br/>Skimbles (V6 YDS 2.6 28)<br/>Pixie Slab Left (V0- YDS 1.5 25)<br/>Pixie Slab Center (V-easy YDS 1.5 24)<br/>Pixie Slab Right (V-easy YDS 1.4 19)<br/>Pixie Problem (V1 YDS 1.8 17)<br/>The Womb (V-easy YDS 1.7 7)<br/>Traverse Reverse Traverse (V0- YDS 2 6)<br/>…Until it Does (V6-7 YDS 3.6 5)<br/>Harzie (V1-2 YDS 2 4)<br/>Harzie mantel (V2 YDS 1.5 2)]]></description>
+    <styleUrl>#s17</styleUrl>
+    <ExtendedData>
+      <SchemaData schemaUrl="#CragData">
+        <SimpleData name="votes_most_log">1.5563</SimpleData>
+      </SchemaData>
+    </ExtendedData>
+    <Point>
+      <coordinates>-116.15612,34.09441,0</coordinates>
+    </Point>
+  </Placemark>
+</Document>
+</kml>
