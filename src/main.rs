@@ -1,8 +1,10 @@
+mod finder;
 mod kml;
 mod output;
 mod parse;
 mod traverse;
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -33,6 +35,14 @@ struct Cli {
     /// Output path stem (writes both .csv and .kml)
     #[arg(long)]
     output: Option<String>,
+
+    /// Use a reusable Route Finder JSON snapshot for a region containing bouldering subareas
+    #[arg(long)]
+    finder_cache: Option<PathBuf>,
+
+    /// Require an existing snapshot and make no network requests
+    #[arg(long, requires = "finder_cache")]
+    offline: bool,
 }
 
 fn default_output_stem(url: &str) -> String {
@@ -72,11 +82,27 @@ async fn main() -> ExitCode {
     let stem = cli
         .output
         .unwrap_or_else(|| default_output_stem(&cli.area_url));
+    if let Some(path) = cli.finder_cache {
+        if cli.route_type != RouteType::Boulder {
+            error!("--finder-cache supports bouldering only");
+            return ExitCode::FAILURE;
+        }
+        return tokio::select! {
+            _ = cancel.cancelled() => ExitCode::from(130),
+            result = finder::load(&cli.area_url, &path, cli.offline) => match result {
+                Ok(report) => export(report, &stem, cli.vote_threshold, cli.route_type),
+                Err(e) => {
+                    error!("Route Finder: {e}");
+                    ExitCode::FAILURE
+                }
+            },
+        };
+    }
     let report = traverse::traverse(cli.area_url, cli.route_type, cancel).await;
-    export(report, &stem, cli.vote_threshold)
+    export(report, &stem, cli.vote_threshold, cli.route_type)
 }
 
-fn export(report: CrawlReport, stem: &str, vote_threshold: u32) -> ExitCode {
+fn export(report: CrawlReport, stem: &str, vote_threshold: u32, route_type: RouteType) -> ExitCode {
     let partial = report.interrupted || report.failures > 0;
     let status = if report.interrupted {
         ExitCode::from(130)
@@ -92,7 +118,8 @@ fn export(report: CrawlReport, stem: &str, vote_threshold: u32) -> ExitCode {
     if partial {
         warn!("incomplete crawl, writing partial results");
     }
-    if let Err(e) = output::write_exports(&report.crags, vote_threshold, stem, partial) {
+    if let Err(e) = output::write_exports(&report.crags, vote_threshold, stem, partial, route_type)
+    {
         error!("writing exports for {stem}: {e}");
         return ExitCode::FAILURE;
     }

@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::kml::write_kml;
-use crate::parse::{Crag, Route};
+use crate::parse::{Crag, Route, RouteType};
 
 pub struct Entry<'a> {
     pub crag: &'a Crag,
@@ -20,7 +20,7 @@ fn entries(crags: &[Crag], vote_threshold: u32) -> Vec<Entry<'_>> {
     let mut entries = Vec::new();
     for crag in crags {
         let mut routes: Vec<_> = crag.routes.iter().collect();
-        // Preserve Mountain Project table order for ties. The first route sets the pin color.
+        // Preserve input order for ties. The first route sets the pin color.
         routes.sort_by_key(|route| Reverse(route.votes));
         let Some(first) = routes.first() else {
             continue;
@@ -55,6 +55,7 @@ pub fn write_exports(
     vote_threshold: u32,
     stem: &str,
     partial: bool,
+    route_type: RouteType,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (csv, kml) = export_paths(stem, partial);
     let staging = tempfile::tempdir_in(csv.parent().unwrap_or(Path::new(".")))?;
@@ -62,7 +63,7 @@ pub fn write_exports(
     let staged_csv = staging.path().join("new.csv");
     let staged_kml = staging.path().join("new.kml");
     write_csv(&entries, &staged_csv)?;
-    write_kml(&entries, &staged_kml)?;
+    write_kml(&entries, &staged_kml, route_type)?;
 
     // Each rename is atomic, but the pair isn't. Roll back CSV if the KML rename fails.
     let backup = staging.path().join("previous.csv");
@@ -144,11 +145,11 @@ mod tests {
         let stem = dir.path().join("map");
         let csv = dir.path().join("map.csv");
         fs::create_dir(dir.path().join("map.kml")).unwrap();
-        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false).is_err());
+        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false, RouteType::Boulder).is_err());
         assert!(!csv.exists());
 
         fs::write(&csv, "previous data").unwrap();
-        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false).is_err());
+        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false, RouteType::Boulder).is_err());
         assert_eq!(fs::read_to_string(csv).unwrap(), "previous data");
     }
 
@@ -170,6 +171,7 @@ mod tests {
         let crags = [
             crag("Hidden", vec![route("Low", "V15", 1)]),
             crag("Easy", vec![route("Middle", "V5", 100)]),
+            crag("Mixed", vec![route("Rope only grade", "5.13a", 20)]),
             crag(
                 "Tied",
                 vec![
@@ -181,13 +183,13 @@ mod tests {
         ];
         let dir = tempfile::tempdir().unwrap();
         let stem = dir.path().join("tahoe.sport.csv");
-        write_exports(&crags, 2, stem.to_str().unwrap(), false).unwrap();
+        write_exports(&crags, 2, stem.to_str().unwrap(), false, RouteType::Boulder).unwrap();
         let rows = csv::Reader::from_path(&stem)
             .unwrap()
             .records()
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
-        assert_eq!(rows.len(), 2);
+        assert_eq!(rows.len(), 3);
         assert_eq!(
             &rows[0][0],
             "Mac & Cheese (V10 3.5 2) \n Second (V1 3.5 2) \n Third (V3 3.5 1)"
@@ -197,7 +199,10 @@ mod tests {
         assert_eq!(&rows[0][3], "-120.25");
         assert_eq!(&rows[0][5], "0.3010");
         let kml = fs::read_to_string(dir.path().join("tahoe.sport.kml")).unwrap();
-        assert_eq!(kml.matches("<Placemark>").count(), 2);
+        assert_eq!(kml.matches("<Placemark>").count(), 3);
+        let mixed = kml.split("</Placemark>").nth(1).unwrap();
+        assert!(mixed.contains("Rope only grade (5.13a"));
+        assert!(mixed.contains("808080</color>"));
         let first = kml.split_once("</Placemark>").unwrap().0;
         assert!(first.contains("<name>Tied</name>"));
         assert!(first.contains("<coordinates>-120.25,38.5,0</coordinates>"));

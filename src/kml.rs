@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::output::Entry;
-use crate::parse::grade_to_numeric;
+use crate::parse::{grade_to_numeric, RouteType};
 
 fn lerp(t: f64, a: f64, b: f64) -> f64 {
     a + t * (b - a)
@@ -36,10 +36,22 @@ fn escape_xml(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub fn write_kml(entries: &[Entry<'_>], path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+pub fn write_kml(
+    entries: &[Entry<'_>],
+    path: &Path,
+    route_type: RouteType,
+) -> Result<(), Box<dyn std::error::Error>> {
     let grades: Vec<_> = entries
         .iter()
-        .map(|entry| grade_to_numeric(&entry.routes[0].grade))
+        .map(|entry| {
+            // A mixed route may only have a rope grade. YDS and Hueco are different scales.
+            let grade = &entry.routes[0].grade;
+            if grade.starts_with(route_type.grade_prefix()) {
+                grade_to_numeric(grade)
+            } else {
+                None
+            }
+        })
         .collect();
     let known_grades = grades.iter().copied().flatten();
     let grade_min = known_grades.clone().fold(f64::INFINITY, f64::min);

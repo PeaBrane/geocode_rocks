@@ -1,3 +1,6 @@
 .vscode
 target
 *.csv
+*.parts/
+*.finder.json
+*.finder.partial.json
