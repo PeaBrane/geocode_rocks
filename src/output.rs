@@ -1,4 +1,5 @@
 use std::cmp::Reverse;
+use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,20 @@ pub struct Entry<'a> {
     pub votes_most_log: f64,
 }
 
+impl Entry<'_> {
+    pub fn description(&self, separator: &str) -> String {
+        let mut text = String::new();
+        for (index, r) in self.routes.iter().enumerate() {
+            if index > 0 {
+                text.push_str(separator);
+            }
+            write!(text, "{} ({} {} {})", r.name, r.grade, r.stars, r.votes)
+                .expect("writing to a String cannot fail");
+        }
+        text
+    }
+}
+
 fn votes_most_log(votes_most: u32) -> f64 {
     (votes_most.max(1) as f64).log10()
 }
@@ -19,19 +34,17 @@ fn votes_most_log(votes_most: u32) -> f64 {
 fn entries(crags: &[Crag], vote_threshold: u32) -> Vec<Entry<'_>> {
     let mut entries = Vec::new();
     for crag in crags {
+        if !crag.routes.iter().any(|r| r.votes >= vote_threshold) {
+            continue;
+        }
         let mut routes: Vec<_> = crag.routes.iter().collect();
         // Preserve input order for ties. The first route sets the pin color.
         routes.sort_by_key(|route| Reverse(route.votes));
-        let Some(first) = routes.first() else {
-            continue;
-        };
-        if first.votes >= vote_threshold {
-            entries.push(Entry {
-                crag,
-                votes_most_log: votes_most_log(first.votes),
-                routes,
-            });
-        }
+        entries.push(Entry {
+            crag,
+            votes_most_log: votes_most_log(routes[0].votes),
+            routes,
+        });
     }
     // Draw popular pins last.
     entries.sort_by_key(|entry| entry.routes[0].votes);
@@ -109,25 +122,15 @@ fn write_csv(entries: &[Entry<'_>], path: &Path) -> Result<(), Box<dyn std::erro
         "votes_most_log",
     ])?;
 
-    for Entry {
-        crag,
-        routes,
-        votes_most_log,
-    } in entries
-    {
-        let description = routes
-            .iter()
-            .map(|r| format!("{} ({} {} {})", r.name, r.grade, r.stars, r.votes))
-            .collect::<Vec<_>>()
-            .join(" \n ");
-
+    for entry in entries {
+        let crag = entry.crag;
         wtr.write_record([
-            &description,
+            &entry.description(" \n "),
             &crag.name,
             &crag.latitude.to_string(),
             &crag.longitude.to_string(),
             &crag.url,
-            &format!("{votes_most_log:.4}"),
+            &format!("{:.4}", entry.votes_most_log),
         ])?;
     }
 

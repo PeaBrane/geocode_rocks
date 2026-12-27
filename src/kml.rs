@@ -1,5 +1,5 @@
-use std::fmt::Write as _;
-use std::fs;
+use std::fs::File;
+use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use crate::output::Entry;
@@ -60,7 +60,7 @@ pub fn write_kml(
     let log_min = entries.first().map_or(0.0, |e| e.votes_most_log);
     let log_max = entries.last().map_or(0.0, |e| e.votes_most_log);
 
-    let mut buf = String::new();
+    let mut buf = BufWriter::new(File::create(path)?);
     writeln!(buf, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
     writeln!(buf, r#"<kml xmlns="http://www.opengis.net/kml/2.2">"#)?;
     writeln!(buf, "<Document>")?;
@@ -78,21 +78,7 @@ pub fn write_kml(
         let pop_t = min_max_normalize(entry.votes_most_log, log_min, log_max);
         let color = kml_color(grade_t, pop_t);
 
-        let route_lines = entry
-            .routes
-            .iter()
-            .map(|r| {
-                format!(
-                    "{} ({} {} {})",
-                    escape_xml(&r.name),
-                    escape_xml(&r.grade),
-                    r.stars,
-                    r.votes
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let description = format!("{}\n{}", escape_xml(&crag.url), route_lines);
+        let description = format!("{}\n{}", crag.url, entry.description("\n"));
 
         let style_id = format!("s{i}");
         writeln!(buf, "  <Style id=\"{style_id}\">")?;
@@ -110,7 +96,7 @@ pub fn write_kml(
         writeln!(
             buf,
             "    <description><![CDATA[{}]]></description>",
-            description.replace('\n', "<br/>")
+            escape_xml(&description).replace('\n', "<br/>")
         )?;
         writeln!(buf, "    <styleUrl>#{style_id}</styleUrl>")?;
         writeln!(buf, "    <ExtendedData>")?;
@@ -135,6 +121,6 @@ pub fn write_kml(
     writeln!(buf, "</Document>")?;
     writeln!(buf, "</kml>")?;
 
-    fs::write(path, &buf)?;
+    buf.flush()?;
     Ok(())
 }
