@@ -1,22 +1,9 @@
 use std::fmt::Write as _;
 use std::fs;
+use std::path::Path;
 
-use crate::parse::{grade_to_numeric, Crag};
-
-struct CragStats {
-    votes_most: u32,
-    grade_of_most_popular: Option<f64>,
-}
-
-fn crag_stats(crag: &Crag) -> CragStats {
-    let most_popular = crag.routes.iter().max_by_key(|r| r.votes);
-    let votes_most = most_popular.map_or(0, |r| r.votes);
-    let grade_of_most_popular = most_popular.and_then(|r| grade_to_numeric(&r.grade));
-    CragStats {
-        votes_most,
-        grade_of_most_popular,
-    }
-}
+use crate::output::Entry;
+use crate::parse::grade_to_numeric;
 
 fn lerp(t: f64, a: f64, b: f64) -> f64 {
     a + t * (b - a)
@@ -49,34 +36,17 @@ fn escape_xml(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub fn write_kml(
-    crags: &[Crag],
-    vote_threshold: u32,
-    path: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let stats: Vec<_> = crags.iter().map(crag_stats).collect();
-
-    // Filter and pair crags with their stats
-    let mut entries: Vec<(&Crag, &CragStats)> = crags
+pub fn write_kml(entries: &[Entry<'_>], path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let grades: Vec<_> = entries
         .iter()
-        .zip(stats.iter())
-        .filter(|(_, s)| s.votes_most >= vote_threshold)
+        .map(|entry| grade_to_numeric(&entry.routes[0].grade))
         .collect();
-
-    // Sort ascending by votes so popular pins render on top (last in KML = on top)
-    entries.sort_by_key(|(_, s)| s.votes_most);
-
-    // Compute normalization ranges from filtered set; unknown grades don't stretch the range
-    let known_grades = entries.iter().filter_map(|(_, s)| s.grade_of_most_popular);
+    let known_grades = grades.iter().copied().flatten();
     let grade_min = known_grades.clone().fold(f64::INFINITY, f64::min);
     let grade_max = known_grades.fold(f64::NEG_INFINITY, f64::max);
 
-    let log_votes: Vec<f64> = entries
-        .iter()
-        .map(|(_, s)| (s.votes_most.max(1) as f64).log10())
-        .collect();
-    let log_min = log_votes.iter().copied().fold(f64::INFINITY, f64::min);
-    let log_max = log_votes.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let log_min = entries.first().map_or(0.0, |e| e.votes_most_log);
+    let log_max = entries.last().map_or(0.0, |e| e.votes_most_log);
 
     let mut buf = String::new();
     writeln!(buf, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
@@ -90,17 +60,14 @@ pub fn write_kml(
     )?;
     writeln!(buf, "  </Schema>")?;
 
-    for (i, ((crag, stats), lv)) in entries.iter().zip(log_votes.iter()).enumerate() {
-        let grade_t = stats
-            .grade_of_most_popular
-            .map(|g| min_max_normalize(g, grade_min, grade_max));
-        let pop_t = min_max_normalize(*lv, log_min, log_max);
+    for (i, (entry, grade)) in entries.iter().zip(grades).enumerate() {
+        let crag = entry.crag;
+        let grade_t = grade.map(|g| min_max_normalize(g, grade_min, grade_max));
+        let pop_t = min_max_normalize(entry.votes_most_log, log_min, log_max);
         let color = kml_color(grade_t, pop_t);
 
-        let mut sorted: Vec<_> = crag.routes.iter().collect();
-        sorted.sort_by(|a, b| b.votes.cmp(&a.votes));
-
-        let route_lines = sorted
+        let route_lines = entry
+            .routes
             .iter()
             .map(|r| {
                 format!(
@@ -139,7 +106,7 @@ pub fn write_kml(
         writeln!(
             buf,
             "        <SimpleData name=\"votes_most_log\">{:.4}</SimpleData>",
-            *lv
+            entry.votes_most_log
         )?;
         writeln!(buf, "      </SchemaData>")?;
         writeln!(buf, "    </ExtendedData>")?;
@@ -157,6 +124,5 @@ pub fn write_kml(
     writeln!(buf, "</kml>")?;
 
     fs::write(path, &buf)?;
-    tracing::info!("{} crags written to {path}", entries.len());
     Ok(())
 }

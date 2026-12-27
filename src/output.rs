@@ -1,14 +1,103 @@
-use crate::parse::Crag;
+use std::cmp::Reverse;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::kml::write_kml;
+use crate::parse::{Crag, Route};
+
+pub struct Entry<'a> {
+    pub crag: &'a Crag,
+    pub routes: Vec<&'a Route>,
+    pub votes_most_log: f64,
+}
 
 fn votes_most_log(votes_most: u32) -> f64 {
     (votes_most.max(1) as f64).log10()
 }
 
-pub fn write_csv(
+fn entries(crags: &[Crag], vote_threshold: u32) -> Vec<Entry<'_>> {
+    let mut entries = Vec::new();
+    for crag in crags {
+        let mut routes: Vec<_> = crag.routes.iter().collect();
+        // Preserve Mountain Project table order for ties. The first route sets the pin color.
+        routes.sort_by_key(|route| Reverse(route.votes));
+        let Some(first) = routes.first() else {
+            continue;
+        };
+        if first.votes >= vote_threshold {
+            entries.push(Entry {
+                crag,
+                votes_most_log: votes_most_log(first.votes),
+                routes,
+            });
+        }
+    }
+    // Draw popular pins last.
+    entries.sort_by_key(|entry| entry.routes[0].votes);
+    entries
+}
+
+fn export_paths(stem: &str, partial: bool) -> (PathBuf, PathBuf) {
+    let stem = stem
+        .strip_suffix(".csv")
+        .or_else(|| stem.strip_suffix(".kml"))
+        .unwrap_or(stem);
+    let suffix = if partial { ".partial" } else { "" };
+    (
+        format!("{stem}{suffix}.csv").into(),
+        format!("{stem}{suffix}.kml").into(),
+    )
+}
+
+pub fn write_exports(
     crags: &[Crag],
     vote_threshold: u32,
-    path: &str,
+    stem: &str,
+    partial: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let (csv, kml) = export_paths(stem, partial);
+    let staging = tempfile::tempdir_in(csv.parent().unwrap_or(Path::new(".")))?;
+    let entries = entries(crags, vote_threshold);
+    let staged_csv = staging.path().join("new.csv");
+    let staged_kml = staging.path().join("new.kml");
+    write_csv(&entries, &staged_csv)?;
+    write_kml(&entries, &staged_kml)?;
+
+    // Each rename is atomic, but the pair isn't. Roll back CSV if the KML rename fails.
+    let backup = staging.path().join("previous.csv");
+    let had_csv = match fs::copy(&csv, &backup) {
+        Ok(_) => true,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.into()),
+    };
+    fs::rename(staged_csv, &csv)?;
+    if let Err(error) = fs::rename(staged_kml, &kml) {
+        let rollback = if had_csv {
+            fs::rename(backup, &csv)
+        } else {
+            fs::remove_file(&csv)
+        };
+        if let Err(e) = rollback {
+            let recovery = staging.keep();
+            return Err(format!(
+                "publishing KML: {error}, restoring CSV: {e}, staged files in {}",
+                recovery.display()
+            )
+            .into());
+        }
+        return Err(error.into());
+    }
+    tracing::info!(
+        "{} crags written to {} and {}",
+        entries.len(),
+        csv.display(),
+        kml.display()
+    );
+    Ok(())
+}
+
+fn write_csv(entries: &[Entry<'_>], path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let mut wtr = csv::Writer::from_path(path)?;
     wtr.write_record([
         "Route",
@@ -19,23 +108,13 @@ pub fn write_csv(
         "votes_most_log",
     ])?;
 
-    let mut entries: Vec<_> = crags
-        .iter()
-        .filter_map(|crag| {
-            let votes_most = crag.routes.iter().map(|r| r.votes).max().unwrap_or(0);
-            (votes_most >= vote_threshold).then_some((crag, votes_most))
-        })
-        .collect();
-    entries.sort_by_key(|(_, v)| *v);
-
-    let mut count = 0u32;
-    for (crag, votes_most) in &entries {
-        let votes_most_log = votes_most_log(*votes_most);
-
-        let mut sorted: Vec<_> = crag.routes.iter().collect();
-        sorted.sort_by(|a, b| b.votes.cmp(&a.votes));
-
-        let description = sorted
+    for Entry {
+        crag,
+        routes,
+        votes_most_log,
+    } in entries
+    {
+        let description = routes
             .iter()
             .map(|r| format!("{} ({} {} {})", r.name, r.grade, r.stars, r.votes))
             .collect::<Vec<_>>()
@@ -49,17 +128,86 @@ pub fn write_csv(
             &crag.url,
             &format!("{votes_most_log:.4}"),
         ])?;
-        count += 1;
     }
 
     wtr.flush()?;
-    tracing::info!("{count} crags written to {path}");
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::votes_most_log;
+    use super::*;
+
+    #[test]
+    fn failed_kml_replacement_restores_the_previous_csv_or_removes_the_new_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let stem = dir.path().join("map");
+        let csv = dir.path().join("map.csv");
+        fs::create_dir(dir.path().join("map.kml")).unwrap();
+        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false).is_err());
+        assert!(!csv.exists());
+
+        fs::write(&csv, "previous data").unwrap();
+        assert!(write_exports(&[], 2, stem.to_str().unwrap(), false).is_err());
+        assert_eq!(fs::read_to_string(csv).unwrap(), "previous data");
+    }
+
+    #[test]
+    fn both_formats_filter_and_use_the_first_top_voted_route() {
+        let route = |name: &str, grade: &str, votes| Route {
+            name: name.into(),
+            grade: grade.into(),
+            stars: 3.5,
+            votes,
+        };
+        let crag = |name: &str, routes| Crag {
+            name: name.into(),
+            latitude: 38.5,
+            longitude: -120.25,
+            url: format!("https://www.mountainproject.com/area/{name}"),
+            routes,
+        };
+        let crags = [
+            crag("Hidden", vec![route("Low", "V15", 1)]),
+            crag("Easy", vec![route("Middle", "V5", 100)]),
+            crag(
+                "Tied",
+                vec![
+                    route("Third", "V3", 1),
+                    route("Mac & Cheese", "V10", 2),
+                    route("Second", "V1", 2),
+                ],
+            ),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let stem = dir.path().join("tahoe.sport.csv");
+        write_exports(&crags, 2, stem.to_str().unwrap(), false).unwrap();
+        let rows = csv::Reader::from_path(&stem)
+            .unwrap()
+            .records()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            &rows[0][0],
+            "Mac & Cheese (V10 3.5 2) \n Second (V1 3.5 2) \n Third (V3 3.5 1)"
+        );
+        assert_eq!(&rows[0][1], "Tied");
+        assert_eq!(&rows[0][2], "38.5");
+        assert_eq!(&rows[0][3], "-120.25");
+        assert_eq!(&rows[0][5], "0.3010");
+        let kml = fs::read_to_string(dir.path().join("tahoe.sport.kml")).unwrap();
+        assert_eq!(kml.matches("<Placemark>").count(), 2);
+        let first = kml.split_once("</Placemark>").unwrap().0;
+        assert!(first.contains("<name>Tied</name>"));
+        assert!(first.contains("<coordinates>-120.25,38.5,0</coordinates>"));
+        assert!(first.contains("Mac &amp; Cheese (V10 3.5 2)<br/>Second"));
+        assert!(first.contains("0.3010</SimpleData>"));
+        assert!(
+            first.contains("<color>280000ff</color>"),
+            "V10 should be red"
+        );
+    }
 
     #[test]
     fn zero_votes_log_is_finite() {

@@ -170,30 +170,66 @@ pub fn parse_area_page(html: &str, route_type: RouteType) -> Result<AreaPage, &'
     })
 }
 
-pub fn parse_route_page(html: &str, route_type: RouteType) -> Option<Route> {
+fn route_name(name: &str) -> String {
+    if !name.contains('&') || !name.contains(';') {
+        return name.to_owned();
+    }
+    // JSON-LD sometimes contains HTML entities. Keep literal '<' as route text.
+    Html::parse_fragment(&name.replace('<', "&lt;"))
+        .root_element()
+        .text()
+        .collect()
+}
+
+fn parse_rating(rating: &Map<String, Value>) -> Result<(u32, f32), &'static str> {
+    let votes = rating
+        .get("reviewCount")
+        .and_then(parse_json_number)
+        .ok_or("invalid reviewCount")?;
+    let stars = match rating.get("ratingValue") {
+        None | Some(Value::Null) if votes == 0 => 0.0,
+        value => value
+            .and_then(parse_json_number::<f32>)
+            .filter(|s| s.is_finite())
+            .ok_or("invalid ratingValue")?,
+    };
+    Ok((votes, stars))
+}
+
+pub fn parse_route_page(html: &str, route_type: RouteType) -> Result<Route, &'static str> {
     let document = Html::parse_document(html);
 
     let mut name = None;
-    let mut votes = None;
-    let mut stars = None;
+    let mut rating = None;
 
     for el in document.select(&LD_JSON_SELECTOR) {
-        let Ok(json) = serde_json::from_str::<Value>(&el.inner_html()) else {
+        let text = el.text().collect::<String>();
+        let Ok(json) = serde_json::from_str::<Value>(&text) else {
             continue;
         };
+        let business = find_typed(&json, "LocalBusiness");
         if name.is_none() {
-            name = find_typed(&json, "LocalBusiness")
+            name = business
                 .and_then(|map| map.get("name")?.as_str())
-                .map(String::from);
+                .map(route_name);
         }
-        if let Some(rating) = find_typed(&json, "AggregateRating") {
-            votes = votes.or_else(|| parse_json_number(rating.get("reviewCount")?));
-            stars = stars.or_else(|| parse_json_number(rating.get("ratingValue")?));
+        if let Some(value) = business
+            .and_then(|map| map.get("aggregateRating"))
+            .filter(|v| !v.is_null())
+        {
+            rating = Some(parse_rating(
+                value.as_object().ok_or("invalid aggregateRating")?,
+            )?);
+        } else if rating.is_none() {
+            rating = find_typed(&json, "AggregateRating")
+                .map(parse_rating)
+                .transpose()?;
         }
     }
 
     // Without JSON-LD this is not a real route page (e.g. a block or interstitial page).
-    let name = name?;
+    let name = name.ok_or("no route data on page")?;
+    let (votes, stars) = rating.unwrap_or((0, 0.0));
 
     let grades: Vec<String> = document
         .select(&GRADE_SELECTOR)
@@ -206,11 +242,11 @@ pub fn parse_route_page(html: &str, route_type: RouteType) -> Option<Route> {
         .cloned()
         .unwrap_or_default();
 
-    Some(Route {
+    Ok(Route {
         name,
         grade,
-        stars: stars.unwrap_or(0.0),
-        votes: votes.unwrap_or(0),
+        stars,
+        votes,
     })
 }
 
@@ -398,7 +434,38 @@ mod tests {
             <span class="rateYDS">V4</span>
         </body></html>
         "#;
-        assert!(parse_route_page(html, RouteType::Boulder).is_none());
+        assert!(parse_route_page(html, RouteType::Boulder).is_err());
+    }
+
+    #[test]
+    fn unrated_route_decodes_entities_once_and_preserves_literal_text() {
+        let html = r#"<script type="application/ld+json">
+            {"@type":"LocalBusiness","name":"Mac &amp; Cheese &#39;99 <V> &amp;amp;"}
+        </script>"#;
+        let route = parse_route_page(html, RouteType::Boulder).unwrap();
+        assert_eq!(route.name, "Mac & Cheese '99 <V> &amp;");
+        assert_eq!((route.votes, route.stars), (0, 0.0));
+    }
+
+    #[test]
+    fn malformed_ratings_are_not_unrated_routes() {
+        for rating in [
+            r#"{"reviewCount":"unknown","ratingValue":3}"#,
+            r#"{"reviewCount":15,"ratingValue":"NaN"}"#,
+            r#"{"reviewCount":4}"#,
+            r#"{"ratingCount":42,"ratingValue":3}"#,
+            r#""unavailable""#,
+        ] {
+            let html = format!(
+                r#"<script type="application/ld+json">
+                {{"@type":"LocalBusiness","name":"Test","aggregateRating":{rating}}}
+            </script>"#
+            );
+            assert!(
+                parse_route_page(&html, RouteType::Boulder).is_err(),
+                "{rating}"
+            );
+        }
     }
 
     #[test]

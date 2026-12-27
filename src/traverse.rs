@@ -1,4 +1,5 @@
 use std::collections::{HashMap, VecDeque};
+use std::future::Future;
 use std::panic::{self, AssertUnwindSafe};
 
 use rand::Rng;
@@ -95,33 +96,30 @@ impl Job {
 enum Parsed {
     Area {
         url: String,
-        page: Result<AreaPage, &'static str>,
+        page: AreaPage,
     },
     Route {
         crag: usize,
         index: usize,
-        url: String,
-        route: Option<Route>,
+        route: Route,
     },
 }
 
 /// A fetch-and-parse result; failures hand the job back so the driver can retry it.
 type Attempt = Result<Parsed, (Job, FetchError)>;
 
-fn parse(job: &Job, html: &str, route_type: RouteType) -> Parsed {
-    let url = job.url.clone();
-    match job.target {
+fn parse(job: &Job, html: &str, route_type: RouteType) -> Result<Parsed, &'static str> {
+    Ok(match job.target {
         Target::Area => Parsed::Area {
-            page: parse_area_page(html, route_type),
-            url,
+            page: parse_area_page(html, route_type)?,
+            url: job.url.clone(),
         },
         Target::Route { crag, index } => Parsed::Route {
             crag,
             index,
-            route: parse_route_page(html, route_type),
-            url,
+            route: parse_route_page(html, route_type)?,
         },
-    }
+    })
 }
 
 async fn run(job: Job, client: reqwest::Client, route_type: RouteType) -> Attempt {
@@ -131,7 +129,14 @@ async fn run(job: Job, client: reqwest::Client, route_type: RouteType) -> Attemp
     };
     // A parser panic skips just this page instead of stranding its crag in `pending`.
     panic::catch_unwind(AssertUnwindSafe(|| parse(&job, &html, route_type)))
-        .map_err(|_| (job, FetchError::Permanent("page parser panicked".into())))
+        .unwrap_or(Err("page parser panicked"))
+        .map_err(|reason| (job, FetchError::Permanent(reason.into())))
+}
+
+pub struct CrawlReport {
+    pub crags: Vec<Crag>,
+    pub failures: usize,
+    pub interrupted: bool,
 }
 
 struct PendingCrag {
@@ -150,6 +155,7 @@ struct Crawl {
     next_crag_id: usize,
     finished: Vec<Crag>,
     routes_scraped: usize,
+    failures: usize,
 }
 
 impl Crawl {
@@ -179,37 +185,25 @@ impl Crawl {
     fn on_parsed(&mut self, parsed: Parsed) {
         match parsed {
             Parsed::Area { url, page } => self.on_area(url, page),
-            Parsed::Route {
-                crag,
-                index,
-                url,
-                route,
-            } => {
+            Parsed::Route { crag, index, route } => {
                 self.routes_scraped += 1;
-                if route.is_none() {
-                    warn!("skipping route {url}: no route data on page");
-                }
-                self.on_route(crag, index, route);
+                self.on_route(crag, index, Some(route));
             }
         }
     }
 
-    fn on_area(&mut self, url: String, page: Result<AreaPage, &'static str>) {
+    fn on_area(&mut self, url: String, page: AreaPage) {
         let (name, latitude, longitude, route_urls) = match page {
-            Ok(AreaPage::Branch { child_urls }) => {
+            AreaPage::Branch { child_urls } => {
                 self.areas.extend(child_urls.into_iter().map(Job::area));
                 return;
             }
-            Ok(AreaPage::Leaf {
+            AreaPage::Leaf {
                 crag_name,
                 lat,
                 lon,
                 route_urls,
-            }) => (crag_name, lat, lon, route_urls),
-            Err(reason) => {
-                warn!("skipping area {url}: {reason}");
-                return;
-            }
+            } => (crag_name, lat, lon, route_urls),
         };
         if route_urls.is_empty() {
             return;
@@ -265,6 +259,7 @@ impl Crawl {
 
     /// Gives up on a job, counting a skipped route toward its crag's completion.
     fn skip(&mut self, job: Job, reason: &str) {
+        self.failures += 1;
         match job.target {
             Target::Area => warn!("skipping area {}: {reason}", job.url),
             Target::Route { crag, index } => {
@@ -294,6 +289,7 @@ fn on_attempt(
         Ok(Err((job, FetchError::Transient(reason)))) => (job, reason, false),
         Ok(Err((job, FetchError::Throttled(reason)))) => (job, reason, true),
         Err(e) => {
+            crawl.failures += 1;
             warn!("fetch task failed: {e}");
             return None;
         }
@@ -322,8 +318,19 @@ pub async fn traverse(
     root_url: String,
     route_type: RouteType,
     cancel: CancellationToken,
-) -> Vec<Crag> {
+) -> CrawlReport {
     let client = build_client();
+    drive(root_url, cancel, |job| run(job, client.clone(), route_type)).await
+}
+
+async fn drive<F>(
+    root_url: String,
+    cancel: CancellationToken,
+    request: impl Fn(Job) -> F,
+) -> CrawlReport
+where
+    F: Future<Output = Attempt> + Send + 'static,
+{
     let mut crawl = Crawl::new(root_url);
     let mut in_flight = JoinSet::new();
     let mut retrying = JoinSet::new();
@@ -340,7 +347,7 @@ pub async fn traverse(
         // the crawl instead of draining the whole frontier into retries.
         while !paused && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS {
             let Some(job) = crawl.next_job() else { break };
-            in_flight.spawn(run(job, client.clone(), route_type));
+            in_flight.spawn(request(job));
         }
         // Nothing queued, running, or waiting to retry: the crawl is complete.
         if crawl.queued() == 0 && in_flight.is_empty() && retrying.is_empty() {
@@ -354,11 +361,13 @@ pub async fn traverse(
                     paused_until = Some(paused_until.map_or(until, |t| t.max(until)));
                 }
             }
-            Some(result) = retrying.join_next() => {
-                if let Ok(job) = result {
-                    crawl.requeue(job);
+            Some(result) = retrying.join_next() => match result {
+                Ok(job) => crawl.requeue(job),
+                Err(e) => {
+                    crawl.failures += 1;
+                    warn!("retry task failed: {e}");
                 }
-            }
+            },
             _ = sleep_until(paused_until.unwrap_or_else(Instant::now)), if paused => {}
             _ = progress.tick() => info!(
                 "{} crags, {} routes scraped, {} queued, {} in flight, {} retrying",
@@ -375,15 +384,20 @@ pub async fn traverse(
     // waiting on routes are discarded rather than reported with misleading vote counts.
 
     info!(
-        "done: {} crags, {} routes scraped",
+        "done: {} crags, {} routes scraped, {} failures",
         crawl.finished.len(),
-        crawl.routes_scraped
+        crawl.routes_scraped,
+        crawl.failures,
     );
 
     // Completion order is nondeterministic; sort so repeated exports are stable.
     let mut crags = crawl.finished;
     crags.sort_by(|a, b| a.url.cmp(&b.url));
-    crags
+    CrawlReport {
+        crags,
+        failures: crawl.failures,
+        interrupted: cancel.is_cancelled(),
+    }
 }
 
 #[cfg(test)]
@@ -415,22 +429,133 @@ mod tests {
         (crag, index)
     }
 
+    fn branch() -> AreaPage {
+        AreaPage::Branch {
+            child_urls: vec!["a".into(), "b".into()],
+        }
+    }
+
+    fn success(job: Job) -> Attempt {
+        let (crag, index) = route_target(&job);
+        Ok(Parsed::Route {
+            crag,
+            index,
+            route: route(&job.url),
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn backoff_holds_a_request_slot_until_retry() {
+        let start = Instant::now();
+        let report = drive("root".into(), CancellationToken::new(), |job| {
+            let outcome = match job.target {
+                Target::Area => Ok(Parsed::Area {
+                    url: job.url,
+                    page: leaf(11),
+                }),
+                Target::Route { index: 10, .. } => {
+                    // All ten earlier jobs must still occupy their slots for at least 4s.
+                    assert!(start.elapsed() >= Duration::from_secs(4));
+                    success(job)
+                }
+                Target::Route { .. } if job.attempt == 0 => {
+                    Err((job, FetchError::Transient("timeout".into())))
+                }
+                Target::Route { .. } => success(job),
+            };
+            std::future::ready(outcome)
+        })
+        .await;
+        assert_eq!(report.failures, 0);
+        assert_eq!(report.crags[0].routes.len(), 11);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn throttling_pauses_new_work_even_with_free_slots() {
+        let start = Instant::now();
+        let report = drive(
+            "root".into(),
+            CancellationToken::new(),
+            move |job| async move {
+                match job.url.as_str() {
+                    "root" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: branch(),
+                    }),
+                    "a" if job.attempt == 0 => Err((job, FetchError::Throttled("429".into()))),
+                    "b" => {
+                        // This in-flight page discovers a route during the global pause.
+                        sleep(Duration::from_secs(1)).await;
+                        Ok(Parsed::Area {
+                            url: job.url,
+                            page: leaf(1),
+                        })
+                    }
+                    "a" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(0),
+                    }),
+                    _ => {
+                        assert!(start.elapsed() >= Duration::from_secs(4));
+                        success(job)
+                    }
+                }
+            },
+        )
+        .await;
+        assert_eq!(report.failures, 0);
+        assert_eq!(report.crags.len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancellation_keeps_only_finished_crags() {
+        let cancel = CancellationToken::new();
+        let report = drive("root".into(), cancel.clone(), |job| {
+            let cancel = cancel.clone();
+            async move {
+                match job.url.as_str() {
+                    "root" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: branch(),
+                    }),
+                    "a" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(1),
+                    }),
+                    "b" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(2),
+                    }),
+                    "route-1" => {
+                        // Paused time advances once all ready route results are processed.
+                        sleep(Duration::from_secs(1)).await;
+                        cancel.cancel();
+                        std::future::pending().await
+                    }
+                    _ => success(job),
+                }
+            }
+        })
+        .await;
+        assert!(report.interrupted);
+        assert_eq!(report.crags.len(), 1);
+        assert_eq!(report.crags[0].url, "a");
+    }
+
     #[test]
     fn routes_are_dispatched_before_newly_discovered_areas() {
         let mut crawl = Crawl::new("root".into());
         let root = crawl.next_job().unwrap();
         crawl.on_parsed(Parsed::Area {
             url: root.url,
-            page: Ok(AreaPage::Branch {
-                child_urls: vec!["a".into(), "b".into()],
-            }),
+            page: branch(),
         });
 
         let a = crawl.next_job().unwrap();
         assert_eq!(a.url, "a");
         crawl.on_parsed(Parsed::Area {
             url: a.url,
-            page: Ok(leaf(2)),
+            page: leaf(2),
         });
 
         let order: Vec<String> = std::iter::from_fn(|| crawl.next_job())
@@ -445,7 +570,7 @@ mod tests {
         let root = crawl.next_job().unwrap();
         crawl.on_parsed(Parsed::Area {
             url: root.url,
-            page: Ok(leaf(3)),
+            page: leaf(3),
         });
         let jobs: Vec<Job> = std::iter::from_fn(|| crawl.next_job()).collect();
 
@@ -476,7 +601,7 @@ mod tests {
         let root = crawl.next_job().unwrap();
         crawl.on_parsed(Parsed::Area {
             url: root.url,
-            page: Ok(leaf(1)),
+            page: leaf(1),
         });
         let mut job = crawl.next_job().unwrap();
         let mut retrying = JoinSet::new();
@@ -509,6 +634,7 @@ mod tests {
         );
         assert!(retrying.is_empty(), "no retry past MAX_ATTEMPTS");
         assert!(crawl.pending.is_empty(), "giving up must resolve the crag");
+        assert_eq!(crawl.failures, 1);
     }
 
     #[test]
@@ -517,7 +643,7 @@ mod tests {
         let root = crawl.next_job().unwrap();
         crawl.on_parsed(Parsed::Area {
             url: root.url,
-            page: Ok(leaf(2)),
+            page: leaf(2),
         });
         while let Some(job) = crawl.next_job() {
             crawl.skip(job, "gave up");

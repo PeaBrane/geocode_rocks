@@ -3,7 +3,7 @@ mod output;
 mod parse;
 mod traverse;
 
-use std::path::Path;
+use std::process::ExitCode;
 
 use clap::Parser;
 use tokio_util::sync::CancellationToken;
@@ -11,6 +11,7 @@ use tracing::{error, warn};
 use tracing_subscriber::EnvFilter;
 
 use crate::parse::RouteType;
+use crate::traverse::CrawlReport;
 
 #[derive(Parser)]
 #[command(
@@ -35,7 +36,10 @@ struct Cli {
 }
 
 fn default_output_stem(url: &str) -> String {
-    url.trim_end_matches('/')
+    url.split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .trim_end_matches('/')
         .rsplit('/')
         .next()
         .unwrap_or("output")
@@ -43,7 +47,7 @@ fn default_output_stem(url: &str) -> String {
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::from_default_env().add_directive("geocode_rocks=info".parse().unwrap()),
@@ -65,37 +69,34 @@ async fn main() {
         std::process::exit(130);
     });
 
-    let crags = traverse::traverse(cli.area_url.clone(), cli.route_type, cancel.clone()).await;
-
     let stem = cli
         .output
         .unwrap_or_else(|| default_output_stem(&cli.area_url));
-    let stem = Path::new(&stem).with_extension("");
-    // An interrupted run is written alongside, not over, the last complete export.
-    let ext_prefix = if cancel.is_cancelled() {
-        warn!("interrupted: writing partial results");
-        "partial."
+    let report = traverse::traverse(cli.area_url, cli.route_type, cancel).await;
+    export(report, &stem, cli.vote_threshold)
+}
+
+fn export(report: CrawlReport, stem: &str, vote_threshold: u32) -> ExitCode {
+    let partial = report.interrupted || report.failures > 0;
+    let status = if report.interrupted {
+        ExitCode::from(130)
+    } else if report.failures > 0 {
+        ExitCode::FAILURE
     } else {
-        ""
+        ExitCode::SUCCESS
     };
-    let csv_path = stem
-        .with_extension(format!("{ext_prefix}csv"))
-        .to_string_lossy()
-        .into_owned();
-    let kml_path = stem
-        .with_extension(format!("{ext_prefix}kml"))
-        .to_string_lossy()
-        .into_owned();
-
-    if let Err(e) = output::write_csv(&crags, cli.vote_threshold, &csv_path) {
-        error!("writing CSV: {e}");
-        std::process::exit(1);
+    if partial && report.crags.is_empty() {
+        warn!("incomplete crawl with no crags, leaving exports untouched");
+        return status;
     }
-
-    if let Err(e) = kml::write_kml(&crags, cli.vote_threshold, &kml_path) {
-        error!("writing KML: {e}");
-        std::process::exit(1);
+    if partial {
+        warn!("incomplete crawl, writing partial results");
     }
+    if let Err(e) = output::write_exports(&report.crags, vote_threshold, stem, partial) {
+        error!("writing exports for {stem}: {e}");
+        return ExitCode::FAILURE;
+    }
+    status
 }
 
 #[cfg(test)]
@@ -106,6 +107,7 @@ mod tests {
     use crate::traverse::{build_client, fetch, traverse};
 
     #[tokio::test]
+    #[ignore = "contacts Mountain Project"]
     async fn scrape_midnight_lightning() {
         let client = build_client();
         let html = fetch(
@@ -125,15 +127,17 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "contacts Mountain Project"]
     async fn traverse_single_crag() {
-        let crags = traverse(
+        let report = traverse(
             "https://www.mountainproject.com/area/114405623/tall-boy".into(),
             RouteType::Boulder,
             CancellationToken::new(),
         )
         .await;
-        assert_eq!(crags.len(), 1);
-        let crag = &crags[0];
+        assert_eq!(report.failures, 0);
+        assert_eq!(report.crags.len(), 1);
+        let crag = &report.crags[0];
         assert_eq!(crag.name, "Tall Boy");
         assert!((crag.latitude - 38.9).abs() < 0.2 && (crag.longitude + 120.0).abs() < 0.2);
         assert!(crag.routes.len() >= 4, "got {} routes", crag.routes.len());
