@@ -1,6 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::panic::{self, AssertUnwindSafe};
+use std::time::SystemTime;
 
 use rand::Rng;
 use reqwest::StatusCode;
@@ -12,6 +13,7 @@ use tracing::{debug, info, warn};
 use crate::parse::{parse_area_page, parse_route_page, AreaPage, Crag, Route, RouteType};
 
 const MAX_CONCURRENT_REQUESTS: usize = 10;
+const REQUEST_SPACING: Duration = Duration::from_secs(1);
 const MAX_ATTEMPTS: u32 = 10;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(3);
@@ -19,14 +21,18 @@ const PROGRESS_INTERVAL: Duration = Duration::from_secs(3);
 #[derive(Debug)]
 pub enum FetchError {
     /// The server asked us to slow down (429/503): retry, and pause new requests meanwhile.
-    Throttled(String),
+    Throttled(String, Option<Duration>),
     Transient(String),
     Permanent(String),
 }
 
 pub fn build_client() -> reqwest::Client {
     reqwest::Client::builder()
-        .user_agent("geocode-rocks/0.2")
+        .user_agent(concat!(
+            "geocode-rocks/",
+            env!("CARGO_PKG_VERSION"),
+            " (+https://github.com/PeaBrane/geocode_rocks)"
+        ))
         .timeout(REQUEST_TIMEOUT)
         .build()
         .expect("failed to build HTTP client")
@@ -47,7 +53,12 @@ pub async fn fetch(client: &reqwest::Client, url: &str) -> Result<String, FetchE
         let reason = format!("HTTP {status}");
         return Err(match status {
             StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE => {
-                FetchError::Throttled(reason)
+                let delay = resp
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| retry_after(v, SystemTime::now()));
+                FetchError::Throttled(reason, delay)
             }
             StatusCode::REQUEST_TIMEOUT => FetchError::Transient(reason),
             _ if status.is_server_error() => FetchError::Transient(reason),
@@ -60,8 +71,19 @@ pub async fn fetch(client: &reqwest::Client, url: &str) -> Result<String, FetchE
         .map_err(|e| FetchError::Transient(e.to_string()))
 }
 
+fn retry_after(value: &str, now: SystemTime) -> Option<Duration> {
+    let value = value.trim();
+    if let Ok(seconds) = value.parse() {
+        return Some(Duration::from_secs(seconds));
+    }
+    httpdate::parse_http_date(value)
+        .ok()?
+        .duration_since(now)
+        .ok()
+}
+
 /// Jittered exponential backoff: ~5s, 10s, 20s, then capped at 30s.
-fn backoff(attempt: u32) -> Duration {
+pub fn backoff(attempt: u32) -> Duration {
     let base = rand::thread_rng().gen_range(4.0..=6.0_f32);
     Duration::from_secs_f32((base * 2_f32.powi(attempt as i32)).min(30.0))
 }
@@ -150,6 +172,7 @@ struct PendingCrag {
 #[derive(Default)]
 struct Crawl {
     areas: VecDeque<Job>,
+    seen_areas: HashSet<String>,
     routes: VecDeque<Job>,
     pending: HashMap<usize, PendingCrag>,
     next_crag_id: usize,
@@ -161,6 +184,7 @@ struct Crawl {
 impl Crawl {
     fn new(root_url: String) -> Self {
         let mut crawl = Self::default();
+        crawl.seen_areas.insert(root_url.clone());
         crawl.areas.push_back(Job::area(root_url));
         crawl
     }
@@ -195,7 +219,11 @@ impl Crawl {
     fn on_area(&mut self, url: String, page: AreaPage) {
         let (name, latitude, longitude, route_urls) = match page {
             AreaPage::Branch { child_urls } => {
-                self.areas.extend(child_urls.into_iter().map(Job::area));
+                for child in child_urls {
+                    if self.seen_areas.insert(child.clone()) {
+                        self.areas.push_back(Job::area(child));
+                    }
+                }
                 return;
             }
             AreaPage::Leaf {
@@ -277,7 +305,7 @@ fn on_attempt(
     retrying: &mut JoinSet<Job>,
     result: Result<Attempt, JoinError>,
 ) -> Option<Duration> {
-    let (mut job, reason, throttled) = match result {
+    let (mut job, reason, pause) = match result {
         Ok(Ok(parsed)) => {
             crawl.on_parsed(parsed);
             return None;
@@ -286,8 +314,10 @@ fn on_attempt(
             crawl.skip(job, &reason);
             return None;
         }
-        Ok(Err((job, FetchError::Transient(reason)))) => (job, reason, false),
-        Ok(Err((job, FetchError::Throttled(reason)))) => (job, reason, true),
+        Ok(Err((job, FetchError::Transient(reason)))) => (job, reason, None),
+        Ok(Err((job, FetchError::Throttled(reason, after)))) => {
+            (job, reason, Some(after.unwrap_or_default()))
+        }
         Err(e) => {
             crawl.failures += 1;
             warn!("fetch task failed: {e}");
@@ -295,8 +325,8 @@ fn on_attempt(
         }
     };
 
-    let delay = backoff(job.attempt);
-    let pause = throttled.then_some(delay);
+    let delay = backoff(job.attempt).max(pause.unwrap_or_default());
+    let pause = pause.map(|_| delay);
     if job.attempt + 1 >= MAX_ATTEMPTS {
         crawl.skip(
             job,
@@ -320,12 +350,16 @@ pub async fn traverse(
     cancel: CancellationToken,
 ) -> CrawlReport {
     let client = build_client();
-    drive(root_url, cancel, |job| run(job, client.clone(), route_type)).await
+    drive(root_url, cancel, REQUEST_SPACING, |job| {
+        run(job, client.clone(), route_type)
+    })
+    .await
 }
 
 async fn drive<F>(
     root_url: String,
     cancel: CancellationToken,
+    spacing: Duration,
     request: impl Fn(Job) -> F,
 ) -> CrawlReport
 where
@@ -335,19 +369,19 @@ where
     let mut in_flight = JoinSet::new();
     let mut retrying = JoinSet::new();
     let mut progress = interval_at(Instant::now() + PROGRESS_INTERVAL, PROGRESS_INTERVAL);
-    // Set when the server throttles us, so the whole crawl backs off rather than one request.
-    let mut paused_until: Option<Instant> = None;
+    let mut ready = Instant::now();
 
     loop {
         if cancel.is_cancelled() {
             break;
         }
-        let paused = paused_until.is_some_and(|t| Instant::now() < t);
         // Jobs waiting to retry keep their place in the request budget, so an outage stalls
         // the crawl instead of draining the whole frontier into retries.
-        while !paused && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS {
+        while Instant::now() >= ready && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS
+        {
             let Some(job) = crawl.next_job() else { break };
             in_flight.spawn(request(job));
+            ready = Instant::now() + spacing;
         }
         // Nothing queued, running, or waiting to retry: the crawl is complete.
         if crawl.queued() == 0 && in_flight.is_empty() && retrying.is_empty() {
@@ -357,8 +391,12 @@ where
         tokio::select! {
             Some(result) = in_flight.join_next() => {
                 if let Some(pause) = on_attempt(&mut crawl, &mut retrying, result) {
-                    let until = Instant::now() + pause;
-                    paused_until = Some(paused_until.map_or(until, |t| t.max(until)));
+                    let Some(until) = Instant::now().checked_add(pause) else {
+                        warn!("invalid retry delay, ending crawl");
+                        crawl.failures += 1;
+                        break;
+                    };
+                    ready = ready.max(until);
                 }
             }
             Some(result) = retrying.join_next() => match result {
@@ -368,7 +406,7 @@ where
                     warn!("retry task failed: {e}");
                 }
             },
-            _ = sleep_until(paused_until.unwrap_or_else(Instant::now)), if paused => {}
+            _ = sleep_until(ready), if crawl.queued() > 0 && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS => {}
             _ = progress.tick() => info!(
                 "{} crags, {} routes scraped, {} queued, {} in flight, {} retrying",
                 crawl.finished.len(),
@@ -444,27 +482,65 @@ mod tests {
         })
     }
 
+    #[test]
+    fn retry_after_accepts_seconds_and_http_dates() {
+        let now = SystemTime::UNIX_EPOCH;
+        let delay = Some(Duration::from_secs(65));
+        assert_eq!(retry_after(" 65 ", now), delay);
+        assert_eq!(retry_after("Thu, 01 Jan 1970 00:01:05 GMT", now), delay);
+        assert_eq!(retry_after("invalid", now), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn spaces_request_starts_even_with_free_slots() {
+        let start = Instant::now();
+        let report = drive(
+            "root".into(),
+            CancellationToken::new(),
+            REQUEST_SPACING,
+            |job| {
+                std::future::ready(match job.target {
+                    Target::Area => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(3),
+                    }),
+                    Target::Route { index, .. } => {
+                        assert!(start.elapsed() >= Duration::from_secs(index as u64 + 1));
+                        success(job)
+                    }
+                })
+            },
+        )
+        .await;
+        assert_eq!(report.crags[0].routes.len(), 3);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn backoff_holds_a_request_slot_until_retry() {
         let start = Instant::now();
-        let report = drive("root".into(), CancellationToken::new(), |job| {
-            let outcome = match job.target {
-                Target::Area => Ok(Parsed::Area {
-                    url: job.url,
-                    page: leaf(11),
-                }),
-                Target::Route { index: 10, .. } => {
-                    // All ten earlier jobs must still occupy their slots for at least 4s.
-                    assert!(start.elapsed() >= Duration::from_secs(4));
-                    success(job)
-                }
-                Target::Route { .. } if job.attempt == 0 => {
-                    Err((job, FetchError::Transient("timeout".into())))
-                }
-                Target::Route { .. } => success(job),
-            };
-            std::future::ready(outcome)
-        })
+        let report = drive(
+            "root".into(),
+            CancellationToken::new(),
+            Duration::ZERO,
+            |job| {
+                let outcome = match job.target {
+                    Target::Area => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(11),
+                    }),
+                    Target::Route { index: 10, .. } => {
+                        // All ten earlier jobs must still occupy their slots for at least 4s.
+                        assert!(start.elapsed() >= Duration::from_secs(4));
+                        success(job)
+                    }
+                    Target::Route { .. } if job.attempt == 0 => {
+                        Err((job, FetchError::Transient("timeout".into())))
+                    }
+                    Target::Route { .. } => success(job),
+                };
+                std::future::ready(outcome)
+            },
+        )
         .await;
         assert_eq!(report.failures, 0);
         assert_eq!(report.crags[0].routes.len(), 11);
@@ -476,13 +552,17 @@ mod tests {
         let report = drive(
             "root".into(),
             CancellationToken::new(),
+            Duration::ZERO,
             move |job| async move {
                 match job.url.as_str() {
                     "root" => Ok(Parsed::Area {
                         url: job.url,
                         page: branch(),
                     }),
-                    "a" if job.attempt == 0 => Err((job, FetchError::Throttled("429".into()))),
+                    "a" if job.attempt == 0 => Err((
+                        job,
+                        FetchError::Throttled("429".into(), Some(Duration::from_secs(60))),
+                    )),
                     "b" => {
                         // This in-flight page discovers a route during the global pause.
                         sleep(Duration::from_secs(1)).await;
@@ -496,7 +576,7 @@ mod tests {
                         page: leaf(0),
                     }),
                     _ => {
-                        assert!(start.elapsed() >= Duration::from_secs(4));
+                        assert!(start.elapsed() >= Duration::from_secs(60));
                         success(job)
                     }
                 }
@@ -510,7 +590,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn cancellation_keeps_only_finished_crags() {
         let cancel = CancellationToken::new();
-        let report = drive("root".into(), cancel.clone(), |job| {
+        let report = drive("root".into(), cancel.clone(), Duration::ZERO, |job| {
             let cancel = cancel.clone();
             async move {
                 match job.url.as_str() {
@@ -540,6 +620,23 @@ mod tests {
         assert!(report.interrupted);
         assert_eq!(report.crags.len(), 1);
         assert_eq!(report.crags[0].url, "a");
+    }
+
+    #[test]
+    fn duplicate_links_and_cycles_do_not_refetch_areas() {
+        let mut crawl = Crawl::new("root".into());
+        let root = crawl.next_job().unwrap();
+        crawl.on_area(
+            root.url,
+            AreaPage::Branch {
+                child_urls: vec!["root".into(), "new".into(), "new".into()],
+            },
+        );
+        let child = crawl.next_job().unwrap();
+        assert_eq!(child.url, "new");
+        assert!(crawl.next_job().is_none());
+        crawl.requeue(child);
+        assert_eq!(crawl.next_job().unwrap().url, "new");
     }
 
     #[test]
@@ -609,7 +706,7 @@ mod tests {
         for attempt in 0..MAX_ATTEMPTS - 1 {
             // Only throttling (429/503) pauses the whole crawl.
             let (error, expect_pause) = if attempt == 0 {
-                (FetchError::Throttled("HTTP 429".into()), true)
+                (FetchError::Throttled("HTTP 429".into(), None), true)
             } else {
                 (FetchError::Transient("timed out".into()), false)
             };
@@ -626,7 +723,7 @@ mod tests {
             assert_eq!(job.attempt, attempt + 1);
         }
 
-        let error = FetchError::Throttled("HTTP 429".into());
+        let error = FetchError::Throttled("HTTP 429".into(), None);
         let pause = on_attempt(&mut crawl, &mut retrying, Ok(Err((job, error))));
         assert!(
             pause.is_some(),

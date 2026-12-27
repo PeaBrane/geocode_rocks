@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 use clap::ValueEnum;
 use regex::Regex;
 use scraper::{Html, Selector};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -32,7 +33,7 @@ impl RouteType {
         }
     }
 
-    fn grade_prefix(self) -> &'static str {
+    pub fn grade_prefix(self) -> &'static str {
         match self {
             Self::Boulder => "V",
             Self::Rope | Self::Trad | Self::Sport => "5.",
@@ -40,6 +41,7 @@ impl RouteType {
     }
 }
 
+#[derive(Deserialize, Serialize, PartialEq)]
 pub struct Route {
     pub name: String,
     pub grade: String,
@@ -81,6 +83,8 @@ static ROUTE_LINK_SELECTOR: LazyLock<Selector> =
     LazyLock::new(|| selector(r#"a[href*="/route/"]"#));
 static CHILD_AREA_SELECTOR: LazyLock<Selector> =
     LazyLock::new(|| selector(r#"div.lef-nav-row a[href*="/area/"]"#));
+static BOULDER_COUNT: LazyLock<Selector> =
+    LazyLock::new(|| selector(".lef-nav-Boulder .text-danger"));
 static TITLE_SELECTOR: LazyLock<Selector> = LazyLock::new(|| selector("h1"));
 static DETAILS_ROW_SELECTOR: LazyLock<Selector> =
     LazyLock::new(|| selector("table.description-details tr"));
@@ -126,14 +130,24 @@ pub fn parse_area_page(html: &str, route_type: RouteType) -> Result<AreaPage, &'
     let document = Html::parse_document(html);
 
     if document.select(&ROUTE_TABLE_SELECTOR).next().is_none() {
-        let child_urls: Vec<String> = document
-            .select(&CHILD_AREA_SELECTOR)
-            .filter_map(|el| el.value().attr("href").map(String::from))
-            .collect();
-        // Anything else without children is not an area page (e.g. a block or interstitial page).
-        if child_urls.is_empty() && !html.contains(EMPTY_AREA_MARKER) {
+        if document.select(&CHILD_AREA_SELECTOR).next().is_none()
+            && !html.contains(EMPTY_AREA_MARKER)
+        {
             return Err("no sub-areas or route table");
         }
+        let child_urls: Vec<String> = document
+            .select(&CHILD_AREA_SELECTOR)
+            .filter(|link| {
+                // Missing counts are common on some layouts. Only prune explicit zeros.
+                route_type != RouteType::Boulder
+                    || link
+                        .parent()
+                        .and_then(scraper::ElementRef::wrap)
+                        .and_then(|row| row.select(&BOULDER_COUNT).next())
+                        .is_none_or(|count| count.text().collect::<String>().trim() != "0")
+            })
+            .filter_map(|el| el.value().attr("href").map(String::from))
+            .collect();
         return Ok(AreaPage::Branch { child_urls });
     }
 
@@ -233,6 +247,11 @@ pub fn parse_route_page(html: &str, route_type: RouteType) -> Result<Route, &'st
 
     let grades: Vec<String> = document
         .select(&GRADE_SELECTOR)
+        .filter(|el| {
+            !el.ancestors()
+                .filter_map(scraper::ElementRef::wrap)
+                .any(|ancestor| ancestor.value().name() == "table")
+        })
         .map(extract_grade_text)
         .collect();
     let grade = grades
@@ -312,6 +331,34 @@ mod tests {
         assert_eq!(child_urls.len(), 2);
         assert!(child_urls[0].contains("child-a"));
         assert!(child_urls[1].contains("child-b"));
+    }
+
+    #[test]
+    fn prune_only_branches_with_explicit_zero_boulders() {
+        let html = r#"<div class="lef-nav-row"><a href="/area/a">A</a>
+            <span class="lef-nav-Boulder"><span class="text-danger">0</span></span></div>
+            <div class="lef-nav-row"><a href="/area/b">B</a></div>"#;
+        let AreaPage::Branch { child_urls } = parse_area_page(html, RouteType::Boulder).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(child_urls, ["/area/b"]);
+        let AreaPage::Branch { child_urls } = parse_area_page(html, RouteType::Rope).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(child_urls.len(), 2);
+    }
+
+    #[test]
+    fn mixed_route_does_not_borrow_a_neighboring_boulder_grade() {
+        let html = r#"<script type="application/ld+json">{"@type":"LocalBusiness","name":"Mixed"}</script>
+            <h2><span class="rateYDS">5.10</span></h2>
+            <table id="left-nav-route-table"><tr><td><span class="rateYDS">V6</span></td></tr></table>"#;
+        assert_eq!(
+            parse_route_page(html, RouteType::Boulder).unwrap().grade,
+            "5.10"
+        );
     }
 
     #[test]
