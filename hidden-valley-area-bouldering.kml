@@ -330,7 +330,7 @@
   </Placemark>
   <Style id="s17">
     <IconStyle>
-      <color>389f005f</color>
+      <color>385f009f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -425,7 +425,7 @@
   </Placemark>
   <Style id="s22">
     <IconStyle>
-      <color>44df001f</color>
+      <color>44d70027</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1033,7 +1033,7 @@
   </Placemark>
   <Style id="s54">
     <IconStyle>
-      <color>80970067</color>
+      <color>80d70027</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1166,7 +1166,7 @@
   </Placemark>
   <Style id="s61">
     <IconStyle>
-      <color>8b5f009f</color>
+      <color>8bff0000</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1451,7 +1451,7 @@
   </Placemark>
   <Style id="s76">
     <IconStyle>
-      <color>aaff0000</color>
+      <color>aadf001f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1723,7 +1723,7 @@
   </Style>
   <Placemark>
     <name>Voices Boulder</name>
-    <description><![CDATA[https://www.mountainproject.com/area/105790011/voices-boulder<br/>Mr. H (V-easy YDS 2.1 112)<br/>Voices Arete (V-easy YDS 2 80)<br/>Mr. Hyde (V0 YDS 2.6 43)<br/>Scissorlock (V1 YDS 1.8 43)<br/>Mister E (V1 YDS 1.8 30)<br/>Mr. F &amp;amp; Ms. G (V0- YDS 2.7 3)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/105790011/voices-boulder<br/>Mr. H (V-easy YDS 2.1 112)<br/>Voices Arete (V-easy YDS 2 80)<br/>Mr. Hyde (V0 YDS 2.6 43)<br/>Scissorlock (V1 YDS 1.8 43)<br/>Mister E (V1 YDS 1.8 30)<br/>Mr. F &amp; Ms. G (V0- YDS 2.7 3)]]></description>
     <styleUrl>#s90</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">

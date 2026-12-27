@@ -7,7 +7,7 @@
   </Schema>
   <Style id="s0">
     <IconStyle>
-      <color>28e70017</color>
+      <color>28f0000e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -121,7 +121,7 @@
   </Placemark>
   <Style id="s6">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28b3004b</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -178,7 +178,7 @@
   </Placemark>
   <Style id="s9">
     <IconStyle>
-      <color>28cf002f</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -197,13 +197,13 @@
   </Placemark>
   <Style id="s10">
     <IconStyle>
-      <color>2871008d</color>
+      <color>284b00b3</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
   <Placemark>
     <name>South Yuba River: Purdon Crossing</name>
-    <description><![CDATA[https://www.mountainproject.com/area/123708535/south-yuba-river-purdon-crossing<br/>Only Skin (V8-9 4 2)<br/>Sawdust &amp;amp; Diamonds (V6-7 4 2)<br/>Wizards Watchtower (V2-3 3 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/123708535/south-yuba-river-purdon-crossing<br/>Only Skin (V8-9 4 2)<br/>Sawdust &amp; Diamonds (V6-7 4 2)<br/>Wizards Watchtower (V2-3 3 1)]]></description>
     <styleUrl>#s10</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -216,7 +216,7 @@
   </Placemark>
   <Style id="s11">
     <IconStyle>
-      <color>28a0005e</color>
+      <color>287a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -273,7 +273,7 @@
   </Placemark>
   <Style id="s14">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -311,7 +311,7 @@
   </Placemark>
   <Style id="s16">
     <IconStyle>
-      <color>282f00cf</color>
+      <color>285500aa</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -349,7 +349,7 @@
   </Placemark>
   <Style id="s18">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28b3004b</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -558,7 +558,7 @@
   </Placemark>
   <Style id="s29">
     <IconStyle>
-      <color>28a0005e</color>
+      <color>28c60038</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -653,7 +653,7 @@
   </Placemark>
   <Style id="s34">
     <IconStyle>
-      <color>28d90025</color>
+      <color>289b0063</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -672,7 +672,7 @@
   </Placemark>
   <Style id="s35">
     <IconStyle>
-      <color>28cf002f</color>
+      <color>28b3004b</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -748,7 +748,7 @@
   </Placemark>
   <Style id="s39">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -767,7 +767,7 @@
   </Placemark>
   <Style id="s40">
     <IconStyle>
-      <color>285500aa</color>
+      <color>285e00a0</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -786,7 +786,7 @@
   </Placemark>
   <Style id="s41">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28970067</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -843,7 +843,7 @@
   </Placemark>
   <Style id="s44">
     <IconStyle>
-      <color>28bc0042</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -919,7 +919,7 @@
   </Placemark>
   <Style id="s48">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28a0005e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -957,7 +957,7 @@
   </Placemark>
   <Style id="s50">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1090,7 +1090,7 @@
   </Placemark>
   <Style id="s57">
     <IconStyle>
-      <color>284200bc</color>
+      <color>28880076</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1147,7 +1147,7 @@
   </Placemark>
   <Style id="s60">
     <IconStyle>
-      <color>28cf002f</color>
+      <color>28e2001c</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1299,7 +1299,7 @@
   </Placemark>
   <Style id="s68">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28cf002f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1318,13 +1318,13 @@
   </Placemark>
   <Style id="s69">
     <IconStyle>
-      <color>288d0071</color>
+      <color>287a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
   <Placemark>
     <name>So Close</name>
-    <description><![CDATA[https://www.mountainproject.com/area/122683284/so-close<br/>Unnamed v6 (V6 2.5 2)<br/>Yep (V2 3 2)<br/>Yep Low (V5 3 2)<br/>So Sweet (V4 3 1)<br/>Startsky &amp;amp; Thrutch (V6 2 1)<br/>Unnamed crack problem (V2 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/122683284/so-close<br/>Unnamed v6 (V6 2.5 2)<br/>Yep (V2 3 2)<br/>Yep Low (V5 3 2)<br/>So Sweet (V4 3 1)<br/>Startsky &amp; Thrutch (V6 2 1)<br/>Unnamed crack problem (V2 2 1)]]></description>
     <styleUrl>#s69</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -1356,7 +1356,7 @@
   </Placemark>
   <Style id="s71">
     <IconStyle>
-      <color>28e2001c</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1413,7 +1413,7 @@
   </Placemark>
   <Style id="s74">
     <IconStyle>
-      <color>28bc0042</color>
+      <color>28aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1470,7 +1470,7 @@
   </Placemark>
   <Style id="s77">
     <IconStyle>
-      <color>28a0005e</color>
+      <color>28b80046</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1489,7 +1489,7 @@
   </Placemark>
   <Style id="s78">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28ff0000</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1508,7 +1508,7 @@
   </Placemark>
   <Style id="s79">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1527,7 +1527,7 @@
   </Placemark>
   <Style id="s80">
     <IconStyle>
-      <color>28d90025</color>
+      <color>288d0071</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1546,7 +1546,7 @@
   </Placemark>
   <Style id="s81">
     <IconStyle>
-      <color>28bc0042</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1584,7 +1584,7 @@
   </Placemark>
   <Style id="s83">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1622,7 +1622,7 @@
   </Placemark>
   <Style id="s85">
     <IconStyle>
-      <color>28bc0042</color>
+      <color>287a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1660,7 +1660,7 @@
   </Placemark>
   <Style id="s87">
     <IconStyle>
-      <color>28a0005e</color>
+      <color>28b3004b</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1679,7 +1679,7 @@
   </Placemark>
   <Style id="s88">
     <IconStyle>
-      <color>28e2001c</color>
+      <color>28aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1736,7 +1736,7 @@
   </Placemark>
   <Style id="s91">
     <IconStyle>
-      <color>28b3004b</color>
+      <color>28aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1761,7 +1761,7 @@
   </Style>
   <Placemark>
     <name>Mac &amp; Cheese Boulder</name>
-    <description><![CDATA[https://www.mountainproject.com/area/121945852/mac-cheese-boulder<br/>Crispy Mac &amp;amp; Cheese (V5 3 2)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/121945852/mac-cheese-boulder<br/>Crispy Mac &amp; Cheese (V5 3 2)]]></description>
     <styleUrl>#s92</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -1793,7 +1793,7 @@
   </Placemark>
   <Style id="s94">
     <IconStyle>
-      <color>28e70017</color>
+      <color>28f0000e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1946,7 +1946,7 @@
   </Placemark>
   <Style id="s102">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28e2001c</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2003,7 +2003,7 @@
   </Placemark>
   <Style id="s105">
     <IconStyle>
-      <color>28e2001c</color>
+      <color>28bc0042</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2041,7 +2041,7 @@
   </Placemark>
   <Style id="s107">
     <IconStyle>
-      <color>3e5500aa</color>
+      <color>3e670097</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2155,7 +2155,7 @@
   </Placemark>
   <Style id="s113">
     <IconStyle>
-      <color>3e8d0071</color>
+      <color>3ea0005e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2213,7 +2213,7 @@
   </Placemark>
   <Style id="s116">
     <IconStyle>
-      <color>3e8d0071</color>
+      <color>3ec60038</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2308,7 +2308,7 @@
   </Placemark>
   <Style id="s121">
     <IconStyle>
-      <color>3ed90025</color>
+      <color>3ee70017</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2460,7 +2460,7 @@
   </Placemark>
   <Style id="s129">
     <IconStyle>
-      <color>3ed90025</color>
+      <color>3ecb0033</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2612,7 +2612,7 @@
   </Placemark>
   <Style id="s137">
     <IconStyle>
-      <color>3edd0021</color>
+      <color>3ec60038</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2688,7 +2688,7 @@
   </Placemark>
   <Style id="s141">
     <IconStyle>
-      <color>3eb3004b</color>
+      <color>3e7a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2783,7 +2783,7 @@
   </Placemark>
   <Style id="s146">
     <IconStyle>
-      <color>3ebc0042</color>
+      <color>3e7a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2954,7 +2954,7 @@
   </Placemark>
   <Style id="s155">
     <IconStyle>
-      <color>4da0005e</color>
+      <color>4d670097</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -3030,7 +3030,7 @@
   </Placemark>
   <Style id="s159">
     <IconStyle>
-      <color>4dec0012</color>
+      <color>4dcf002f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -3372,7 +3372,7 @@
   </Placemark>
   <Style id="s177">
     <IconStyle>
-      <color>4de70017</color>
+      <color>4ddd0021</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -3790,7 +3790,7 @@
   </Placemark>
   <Style id="s199">
     <IconStyle>
-      <color>5a8d0071</color>
+      <color>5a670097</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -3942,7 +3942,7 @@
   </Placemark>
   <Style id="s207">
     <IconStyle>
-      <color>64ec0012</color>
+      <color>64b3004b</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -4018,7 +4018,7 @@
   </Placemark>
   <Style id="s211">
     <IconStyle>
-      <color>648d0071</color>
+      <color>64ff0000</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -4290,7 +4290,7 @@
   </Style>
   <Placemark>
     <name>Grouse #5</name>
-    <description><![CDATA[https://www.mountainproject.com/area/119381690/grouse-5<br/>Hunt &amp;amp; Peck (V3 3.4 7)<br/>Ruffled Feathers (V4 3.6 5)<br/>Unnamed V2 (V2 2.5 2)<br/>Unnamed V3 (V3 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/119381690/grouse-5<br/>Hunt &amp; Peck (V3 3.4 7)<br/>Ruffled Feathers (V4 3.6 5)<br/>Unnamed V2 (V2 2.5 2)<br/>Unnamed V3 (V3 2 1)]]></description>
     <styleUrl>#s225</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -4361,7 +4361,7 @@
   </Placemark>
   <Style id="s229">
     <IconStyle>
-      <color>73ec0012</color>
+      <color>73cf002f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -4629,7 +4629,7 @@
   </Placemark>
   <Style id="s243">
     <IconStyle>
-      <color>73b80046</color>
+      <color>73ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -4768,7 +4768,7 @@
   </Style>
   <Placemark>
     <name>Area B</name>
-    <description><![CDATA[https://www.mountainproject.com/area/112840295/area-b<br/>The Easter Egg (V4 3.4 10)<br/>Unknown (V1+ 3 5)<br/>Over-easy (V0 1.8 4)<br/>Bad Egg! (V4 1 2)<br/>Egg &amp;amp; A Hard Place (V3-4 2.5 2)<br/>Egg Toss (V5 2.5 2)<br/>Golden Egg (V6+ 3 2)<br/>Hard Boiled (V2-3 2 2)<br/>Hard Boiled Sit V4 (V3-4 2 2)<br/>Tossed Salad &amp;amp; Scrambled Eggs (V6 2.5 2)<br/>Breggsit (V3 2 1)<br/>Humpty Dumpty (V6 3 1)<br/>Treading on Eggshells (V3 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/112840295/area-b<br/>The Easter Egg (V4 3.4 10)<br/>Unknown (V1+ 3 5)<br/>Over-easy (V0 1.8 4)<br/>Bad Egg! (V4 1 2)<br/>Egg &amp; A Hard Place (V3-4 2.5 2)<br/>Egg Toss (V5 2.5 2)<br/>Golden Egg (V6+ 3 2)<br/>Hard Boiled (V2-3 2 2)<br/>Hard Boiled Sit V4 (V3-4 2 2)<br/>Tossed Salad &amp; Scrambled Eggs (V6 2.5 2)<br/>Breggsit (V3 2 1)<br/>Humpty Dumpty (V6 3 1)<br/>Treading on Eggshells (V3 2 1)]]></description>
     <styleUrl>#s250</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -4876,7 +4876,7 @@
   </Placemark>
   <Style id="s256">
     <IconStyle>
-      <color>85b3004b</color>
+      <color>85670097</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -5110,7 +5110,7 @@
   </Style>
   <Placemark>
     <name>Bump &amp; Grind</name>
-    <description><![CDATA[https://www.mountainproject.com/area/119063332/bump-grind<br/>Bump &amp;amp; Grind (V5 3.6 14)<br/>Slap &amp;amp; Fade (V5 2.2 5)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/119063332/bump-grind<br/>Bump &amp; Grind (V5 3.6 14)<br/>Slap &amp; Fade (V5 2.2 5)]]></description>
     <styleUrl>#s268</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -5224,7 +5224,7 @@
   </Style>
   <Placemark>
     <name>Lean &amp; Mean</name>
-    <description><![CDATA[https://www.mountainproject.com/area/118966200/lean-mean<br/>Lean &amp;amp; Mean (V4 3.5 16)<br/>Bloated and Happy (V2 2 8)<br/>Puzzled and Muzzled (V3-4 3 3)<br/>Disaster Avoidance (V2 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/118966200/lean-mean<br/>Lean &amp; Mean (V4 3.5 16)<br/>Bloated and Happy (V2 2 8)<br/>Puzzled and Muzzled (V3-4 3 3)<br/>Disaster Avoidance (V2 2 1)]]></description>
     <styleUrl>#s274</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -6060,7 +6060,7 @@
   </Style>
   <Placemark>
     <name>Children of the Night Boulder</name>
-    <description><![CDATA[https://www.mountainproject.com/area/107254282/children-of-the-night-boulder<br/>Children of the Night (V3 3 34)<br/>Right arete (V-easy 1.4 9)<br/>Whiskey &amp;amp; Wheatgrass (V5-6 2.8 6)<br/>Children of the Night right (V6 3 3)<br/>Butlers traverse (V8 3 2)<br/>Children of the Night Traverse (V8 2.5 2)<br/>Scrub-a-Dub (V1 1 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/107254282/children-of-the-night-boulder<br/>Children of the Night (V3 3 34)<br/>Right arete (V-easy 1.4 9)<br/>Whiskey &amp; Wheatgrass (V5-6 2.8 6)<br/>Children of the Night right (V6 3 3)<br/>Butlers traverse (V8 3 2)<br/>Children of the Night Traverse (V8 2.5 2)<br/>Scrub-a-Dub (V1 1 1)]]></description>
     <styleUrl>#s318</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -6174,7 +6174,7 @@
   </Style>
   <Placemark>
     <name>The Bayou (aka The Graveyard)</name>
-    <description><![CDATA[https://www.mountainproject.com/area/107725938/the-bayou-aka-the-graveyard<br/>Slab Crack (V-easy 3.1 38)<br/>Warm Up Crack (V0 2.5 25)<br/>Undercling Crack (V2 2.9 21)<br/>Comfortably Numb (V6 3.3 16)<br/>Thin Traverse (V4 2.9 15)<br/>Willow Crimps (V2 2.4 15)<br/>The California (V4 2.6 9)<br/>Graffiti Dihedral (V0 3 9)<br/>Great Horn (V2 3 6)<br/>Waller's Walk (V3-4 2.5 6)<br/>Hairy Crack (V0 2 4)<br/>Smear it On (V0- 2 4)<br/>B&amp;amp;D RR (V1+ 3 3)<br/>Frogman (V4 3.3 3)<br/>Smoke Rise Up (V8 3 3)<br/>Bambi (V10 2 2)<br/>Chicken Little (V2 3 2)<br/>Mind Memo (V6 3.5 2)<br/>Bambi Arete (V2+ 3 1)<br/>Bluebird (V1 3 1)<br/>Fledgling (V0 2 1)<br/>Heels In Valhalla (V0+ 1 1)<br/>Horsetails Fall (V2 3 1)<br/>Maroon (V0-1 3 1)<br/>PI Fight (V4 1 1)<br/>Spider Soul (V3 1 1)<br/>Mantel (V2-3 -1 0)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/107725938/the-bayou-aka-the-graveyard<br/>Slab Crack (V-easy 3.1 38)<br/>Warm Up Crack (V0 2.5 25)<br/>Undercling Crack (V2 2.9 21)<br/>Comfortably Numb (V6 3.3 16)<br/>Thin Traverse (V4 2.9 15)<br/>Willow Crimps (V2 2.4 15)<br/>The California (V4 2.6 9)<br/>Graffiti Dihedral (V0 3 9)<br/>Great Horn (V2 3 6)<br/>Waller's Walk (V3-4 2.5 6)<br/>Hairy Crack (V0 2 4)<br/>Smear it On (V0- 2 4)<br/>B&amp;D RR (V1+ 3 3)<br/>Frogman (V4 3.3 3)<br/>Smoke Rise Up (V8 3 3)<br/>Bambi (V10 2 2)<br/>Chicken Little (V2 3 2)<br/>Mind Memo (V6 3.5 2)<br/>Bambi Arete (V2+ 3 1)<br/>Bluebird (V1 3 1)<br/>Fledgling (V0 2 1)<br/>Heels In Valhalla (V0+ 1 1)<br/>Horsetails Fall (V2 3 1)<br/>Maroon (V0-1 3 1)<br/>PI Fight (V4 1 1)<br/>Spider Soul (V3 1 1)<br/>Mantel (V2-3 -1 0)]]></description>
     <styleUrl>#s324</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -6403,7 +6403,7 @@
   </Style>
   <Placemark>
     <name>Sugar Cube</name>
-    <description><![CDATA[https://www.mountainproject.com/area/118645922/sugar-cube<br/>Sweet &amp;amp; Low (V6 3.4 67)<br/>Sweet Spot (V6 3.9 39)<br/>Low Down (V4 2.7 28)<br/>Sweet and Low Traverse (V7 3.2 9)<br/>Sweet Leaf (V3 3.4 7)<br/>Shoe Face Arete (V6 2.8 4)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/118645922/sugar-cube<br/>Sweet &amp; Low (V6 3.4 67)<br/>Sweet Spot (V6 3.9 39)<br/>Low Down (V4 2.7 28)<br/>Sweet and Low Traverse (V7 3.2 9)<br/>Sweet Leaf (V3 3.4 7)<br/>Shoe Face Arete (V6 2.8 4)]]></description>
     <styleUrl>#s336</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">

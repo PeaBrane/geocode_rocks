@@ -83,7 +83,7 @@
   </Placemark>
   <Style id="s4">
     <IconStyle>
-      <color>28770088</color>
+      <color>284400bb</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -159,7 +159,7 @@
   </Placemark>
   <Style id="s8">
     <IconStyle>
-      <color>28990066</color>
+      <color>28aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -292,7 +292,7 @@
   </Placemark>
   <Style id="s15">
     <IconStyle>
-      <color>28dd0022</color>
+      <color>28f2000c</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -311,7 +311,7 @@
   </Placemark>
   <Style id="s16">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28f2000c</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -330,7 +330,7 @@
   </Placemark>
   <Style id="s17">
     <IconStyle>
-      <color>28ff0000</color>
+      <color>28ee0011</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -387,7 +387,7 @@
   </Placemark>
   <Style id="s20">
     <IconStyle>
-      <color>287f007f</color>
+      <color>284400bb</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -444,7 +444,7 @@
   </Placemark>
   <Style id="s23">
     <IconStyle>
-      <color>28aa0055</color>
+      <color>28f2000c</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -520,7 +520,7 @@
   </Placemark>
   <Style id="s27">
     <IconStyle>
-      <color>28ee0011</color>
+      <color>28bb0044</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -558,7 +558,7 @@
   </Placemark>
   <Style id="s29">
     <IconStyle>
-      <color>28e90015</color>
+      <color>28dd0022</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -615,7 +615,7 @@
   </Placemark>
   <Style id="s32">
     <IconStyle>
-      <color>36a1005d</color>
+      <color>36aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -634,7 +634,7 @@
   </Placemark>
   <Style id="s33">
     <IconStyle>
-      <color>36bb0044</color>
+      <color>36770088</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -976,7 +976,7 @@
   </Placemark>
   <Style id="s51">
     <IconStyle>
-      <color>40cc0033</color>
+      <color>40aa0055</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1014,7 +1014,7 @@
   </Placemark>
   <Style id="s53">
     <IconStyle>
-      <color>40aa0055</color>
+      <color>40990066</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1299,7 +1299,7 @@
   </Placemark>
   <Style id="s68">
     <IconStyle>
-      <color>48880077</color>
+      <color>48bb0044</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1413,7 +1413,7 @@
   </Placemark>
   <Style id="s74">
     <IconStyle>
-      <color>4f880077</color>
+      <color>4f5500aa</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1603,7 +1603,7 @@
   </Placemark>
   <Style id="s84">
     <IconStyle>
-      <color>4f6a0094</color>
+      <color>4f880077</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1641,7 +1641,7 @@
   </Placemark>
   <Style id="s86">
     <IconStyle>
-      <color>4fc70037</color>
+      <color>4f990066</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1679,7 +1679,7 @@
   </Placemark>
   <Style id="s88">
     <IconStyle>
-      <color>4fcc0033</color>
+      <color>4fbb0044</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2806,7 +2806,7 @@
   </Style>
   <Placemark>
     <name>Beekeeper Boulder</name>
-    <description><![CDATA[https://www.mountainproject.com/area/106408125/beekeeper-boulder<br/>Beekeeping for Profit &amp;amp; Pleasure (V4 2.9 23)<br/>The Beekeeper (V6 3.8 18)<br/>The Beekeeper's Apprentice (V5 3 17)<br/>Mesothelioma (V7 3.8 9)<br/>Follow The Pollen Path (V4- 2.5 8)<br/>Golden Shower (V10 4 5)<br/>The Path (V5 3 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/106408125/beekeeper-boulder<br/>Beekeeping for Profit &amp; Pleasure (V4 2.9 23)<br/>The Beekeeper (V6 3.8 18)<br/>The Beekeeper's Apprentice (V5 3 17)<br/>Mesothelioma (V7 3.8 9)<br/>Follow The Pollen Path (V4- 2.5 8)<br/>Golden Shower (V10 4 5)<br/>The Path (V5 3 1)]]></description>
     <styleUrl>#s147</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -2825,7 +2825,7 @@
   </Style>
   <Placemark>
     <name>Short Arete Boulders</name>
-    <description><![CDATA[https://www.mountainproject.com/area/106669657/short-arete-boulders<br/>The Overhanging Nose (V0+ 2.5 23)<br/>The Short Arete (V3+ 2.3 7)<br/>Back Room at Rusty's (V3 3 3)<br/>Off the couch &amp;amp; Up the nose (V2-3 3 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/106669657/short-arete-boulders<br/>The Overhanging Nose (V0+ 2.5 23)<br/>The Short Arete (V3+ 2.3 7)<br/>Back Room at Rusty's (V3 3 3)<br/>Off the couch &amp; Up the nose (V2-3 3 1)]]></description>
     <styleUrl>#s148</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -4896,7 +4896,7 @@
   </Style>
   <Placemark>
     <name>Stained Glass/Flyboy Area</name>
-    <description><![CDATA[https://www.mountainproject.com/area/106050254/stained-glassflyboy-area<br/>Flyboy Arete (V5 3.3 341)<br/>Flyboy SDS (V8- 3.8 133)<br/>Stained Glass (V10 3.9 39)<br/>Five and Dime (V1 2.7 35)<br/>Flyboy (V6 3.1 33)<br/>East Side Story (V3 3.8 30)<br/>The Melanator (V3 2.3 23)<br/>Five and Dime Left (V0 1.4 18)<br/>Five and Dime Right (V0 1.9 17)<br/>The Fall Guy (V9 4 10)<br/>Almost (V6 1.8 9)<br/>Haroun &amp;amp; the Sea of Stories (V11 3.9 8)<br/>Diagonal Stride (V8 2.6 5)<br/>Five and Dime Left Sit Start (V1 2.4 5)<br/>Blood Spud (V10 2.3 3)<br/>Flight Attendant (V7 2 3)<br/>Scoop (V2 2 3)<br/>Action Potential (V2 3.5 2)<br/>The Crow's Nest (V4 3 2)<br/>Fall Line (V8 3 2)<br/>Flight Attendant Sit (V9 3 2)<br/>Back of the Fly (V0- 2 1)<br/>Mantel Problem (V0- 2 1)<br/>NE Arete (of East Side Story) (V0 2 1)<br/>North Side (of East Side Story) (V0 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/106050254/stained-glassflyboy-area<br/>Flyboy Arete (V5 3.3 341)<br/>Flyboy SDS (V8- 3.8 133)<br/>Stained Glass (V10 3.9 39)<br/>Five and Dime (V1 2.7 35)<br/>Flyboy (V6 3.1 33)<br/>East Side Story (V3 3.8 30)<br/>The Melanator (V3 2.3 23)<br/>Five and Dime Left (V0 1.4 18)<br/>Five and Dime Right (V0 1.9 17)<br/>The Fall Guy (V9 4 10)<br/>Almost (V6 1.8 9)<br/>Haroun &amp; the Sea of Stories (V11 3.9 8)<br/>Diagonal Stride (V8 2.6 5)<br/>Five and Dime Left Sit Start (V1 2.4 5)<br/>Blood Spud (V10 2.3 3)<br/>Flight Attendant (V7 2 3)<br/>Scoop (V2 2 3)<br/>Action Potential (V2 3.5 2)<br/>The Crow's Nest (V4 3 2)<br/>Fall Line (V8 3 2)<br/>Flight Attendant Sit (V9 3 2)<br/>Back of the Fly (V0- 2 1)<br/>Mantel Problem (V0- 2 1)<br/>NE Arete (of East Side Story) (V0 2 1)<br/>North Side (of East Side Story) (V0 2 1)]]></description>
     <styleUrl>#s257</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">

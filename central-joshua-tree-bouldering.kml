@@ -7,7 +7,7 @@
   </Schema>
   <Style id="s0">
     <IconStyle>
-      <color>28d80026</color>
+      <color>28eb0013</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -26,7 +26,7 @@
   </Placemark>
   <Style id="s1">
     <IconStyle>
-      <color>28d3002b</color>
+      <color>28c50039</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -83,7 +83,7 @@
   </Placemark>
   <Style id="s4">
     <IconStyle>
-      <color>28b2004c</color>
+      <color>288b0073</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -444,7 +444,7 @@
   </Placemark>
   <Style id="s23">
     <IconStyle>
-      <color>42ff0000</color>
+      <color>42eb0013</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -710,7 +710,7 @@
   </Placemark>
   <Style id="s37">
     <IconStyle>
-      <color>4bc50039</color>
+      <color>4bff0000</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1451,7 +1451,7 @@
   </Placemark>
   <Style id="s76">
     <IconStyle>
-      <color>87eb0013</color>
+      <color>87ff0000</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>

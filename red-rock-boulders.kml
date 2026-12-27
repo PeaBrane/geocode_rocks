@@ -64,7 +64,7 @@
   </Placemark>
   <Style id="s3">
     <IconStyle>
-      <color>28ec0012</color>
+      <color>28bc0042</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -349,7 +349,7 @@
   </Placemark>
   <Style id="s18">
     <IconStyle>
-      <color>28d90025</color>
+      <color>28670097</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -387,7 +387,7 @@
   </Placemark>
   <Style id="s20">
     <IconStyle>
-      <color>285500aa</color>
+      <color>282f00cf</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -482,7 +482,7 @@
   </Placemark>
   <Style id="s25">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -526,7 +526,7 @@
   </Style>
   <Placemark>
     <name>Balcony Lights</name>
-    <description><![CDATA[https://www.mountainproject.com/area/125867071/balcony-lights<br/>Sav &amp;amp; Jazzy (V1-2 2 2)<br/>Love &amp;amp; Graffiti (V1 1 1)<br/>Pancho and Lefty (V3 2 1)<br/>S.N.G. Lizards (V1 1 1)<br/>Scarlett Gunrover (V2 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/125867071/balcony-lights<br/>Sav &amp; Jazzy (V1-2 2 2)<br/>Love &amp; Graffiti (V1 1 1)<br/>Pancho and Lefty (V3 2 1)<br/>S.N.G. Lizards (V1 1 1)<br/>Scarlett Gunrover (V2 2 1)]]></description>
     <styleUrl>#s27</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -653,7 +653,7 @@
   </Placemark>
   <Style id="s34">
     <IconStyle>
-      <color>28a0005e</color>
+      <color>28880076</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -672,7 +672,7 @@
   </Placemark>
   <Style id="s35">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28dd0021</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -691,7 +691,7 @@
   </Placemark>
   <Style id="s36">
     <IconStyle>
-      <color>284b00b3</color>
+      <color>28c1003d</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -805,7 +805,7 @@
   </Placemark>
   <Style id="s42">
     <IconStyle>
-      <color>28c60038</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -919,7 +919,7 @@
   </Placemark>
   <Style id="s48">
     <IconStyle>
-      <color>288d0071</color>
+      <color>28c60038</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -957,7 +957,7 @@
   </Placemark>
   <Style id="s50">
     <IconStyle>
-      <color>28bc0042</color>
+      <color>28cf002f</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1071,7 +1071,7 @@
   </Placemark>
   <Style id="s56">
     <IconStyle>
-      <color>28d90025</color>
+      <color>28f0000e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1090,7 +1090,7 @@
   </Placemark>
   <Style id="s57">
     <IconStyle>
-      <color>28c1003d</color>
+      <color>28d90025</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1185,7 +1185,7 @@
   </Placemark>
   <Style id="s62">
     <IconStyle>
-      <color>367f007f</color>
+      <color>36a0005e</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1261,7 +1261,7 @@
   </Placemark>
   <Style id="s66">
     <IconStyle>
-      <color>369b0063</color>
+      <color>36ec0012</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -1394,7 +1394,7 @@
   </Placemark>
   <Style id="s73">
     <IconStyle>
-      <color>367a0084</color>
+      <color>369b0063</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -2521,7 +2521,7 @@
   </Style>
   <Placemark>
     <name>Peter &amp; The Wolf</name>
-    <description><![CDATA[https://www.mountainproject.com/area/122619068/peter-the-wolf<br/>Peter &amp;amp; The Wolf (V11- 3 7)<br/>The Giving Tree (V7 2.8 4)<br/>Potty Training (V4 2 1)]]></description>
+    <description><![CDATA[https://www.mountainproject.com/area/122619068/peter-the-wolf<br/>Peter &amp; The Wolf (V11- 3 7)<br/>The Giving Tree (V7 2.8 4)<br/>Potty Training (V4 2 1)]]></description>
     <styleUrl>#s132</styleUrl>
     <ExtendedData>
       <SchemaData schemaUrl="#CragData">
@@ -3047,7 +3047,7 @@
   </Placemark>
   <Style id="s160">
     <IconStyle>
-      <color>662f00cf</color>
+      <color>667a0084</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
@@ -3503,7 +3503,7 @@
   </Placemark>
   <Style id="s184">
     <IconStyle>
-      <color>78a0005e</color>
+      <color>78c60038</color>
       <Icon><href>http://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon>
     </IconStyle>
   </Style>
