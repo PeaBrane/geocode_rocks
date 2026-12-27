@@ -25,6 +25,16 @@ fn html(rows: &[(u64, u32)]) -> String {
     body
 }
 
+fn csv(rows: &[(u64, u32)]) -> String {
+    let mut csv = format!("{}\n", CSV.lines().next().unwrap());
+    for (rid, _) in rows {
+        csv.push_str(&format!(
+            "Test,Rock > Bay > California,{SITE}/route/{rid}/slug,3,Boulder,V8-9,37,-122\n"
+        ));
+    }
+    csv
+}
+
 fn fixture() -> Snapshot {
     let (expected, mut regions) = directory(INDEX).unwrap();
     regions[0].routes = join(CSV, parse_votes(&html(&[(20, 0), (30, 12)]), ROOT).unwrap()).unwrap();
@@ -78,6 +88,18 @@ fn duplicate_or_missing_rows_cannot_look_like_a_complete_batch() {
 }
 
 #[test]
+fn snapshot_checks_coordinates_and_only_allows_unrated_sentinel_without_votes() {
+    let mut snapshot = fixture();
+    snapshot.regions[0].routes[1].route.votes = 1;
+    assert!(snapshot.validate(ROOT).is_err());
+    snapshot.regions[0].routes[1].route.stars = 4.5;
+    assert!(snapshot.validate(ROOT).is_err());
+    snapshot.regions[0].routes[1].route.stars = 3.0;
+    snapshot.regions[0].routes[1].latitude = -92.0;
+    assert!(snapshot.validate(ROOT).is_err());
+}
+
+#[test]
 fn implausible_california_longitude_stays_in_data_but_off_map() {
     let mut snapshot = fixture();
     for row in &mut snapshot.regions[0].routes {
@@ -110,26 +132,44 @@ async fn capped_query_splits_and_overlapping_ranges_must_agree() {
     fs::write(&parent, html(&rows)).unwrap();
     let batch = |key: &str, batch: &[(u64, u32)]| {
         fs::write(dir.path().join(format!("{key}.html")), html(batch)).unwrap();
-        let mut csv = format!("{}\n", CSV.lines().next().unwrap());
-        for (rid, _) in batch {
-            csv.push_str(&format!(
-                "Test,Rock > Bay > California,{SITE}/route/{rid}/slug,3,Boulder,V8-9,37,-122\n"
-            ));
-        }
-        fs::write(dir.path().join(format!("{key}.csv")), csv).unwrap();
+        fs::write(dir.path().join(format!("{key}.csv")), csv(batch)).unwrap();
     };
     batch("4-20000-20850", &rows[..501]);
     batch("4-20850-21700", &rows[500..]);
     let region = &fixture().regions[0];
     assert_eq!(source.region(region).await.unwrap().len(), 1000);
+    let unrelated = dir.path().join("index.html");
+    fs::write(&unrelated, INDEX).unwrap();
+    let check_children_rejected = || {
+        for key in ["4-20000-20850", "4-20850-21700"] {
+            for ext in ["html", "csv"] {
+                assert!(!dir.path().join(format!("{key}.{ext}")).exists());
+            }
+        }
+        assert_eq!(fs::read_to_string(&unrelated).unwrap(), INDEX);
+    };
+
     rows[0].0 = 1001;
     fs::write(&parent, html(&rows)).unwrap();
     let err = source.region(region).await.err().unwrap();
     assert!(err.to_string().contains("lost route 1001"));
+    assert!(!parent.exists());
+    check_children_rejected();
+
+    rows[0].0 = 1;
+    fs::write(&parent, html(&rows)).unwrap();
+    batch("4-20000-20850", &rows[..501]);
     rows[500].1 = 2;
     batch("4-20850-21700", &rows[500..]);
     let err = source.region(region).await.err().unwrap();
     assert!(err.to_string().contains("conflicting results for 501"));
+    assert!(parent.exists());
+    check_children_rejected();
+
+    rows[500].1 = 1;
+    batch("4-20000-20850", &rows[..501]);
+    batch("4-20850-21700", &rows[500..]);
+    assert_eq!(source.region(region).await.unwrap().len(), 1000);
 }
 
 #[tokio::test]
@@ -159,6 +199,57 @@ fn wrong_region_or_missing_crag_link_cannot_pass_on_counts_alone() {
     let mut snapshot = fixture();
     snapshot.regions[0].routes[0].area_url = format!("{SITE}/area/4/bay");
     assert!(snapshot.validate(ROOT).is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn reconcile_budget_failure_discards_tentative_count_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut source = source(dir.path());
+    let mut snapshot = fixture();
+    let region = &mut snapshot.regions[0];
+    fs::write(
+        dir.path().join("4-directory.html"),
+        INDEX
+            .replace("/4/bay\">Bay", "/7/rock\">Rock")
+            .replace(", 2]", ", 0]")
+            .replace(">2<", ">0<"),
+    )
+    .unwrap();
+    let rows: Vec<_> = (1..=RECONCILE_LIMIT as u64).map(|rid| (rid, 1)).collect();
+    region.routes = join(&csv(&rows), parse_votes(&html(&rows), ROOT).unwrap()).unwrap();
+    let err = source.reconcile(region).await.unwrap_err();
+    assert!(err.to_string().contains("too many extra routes"));
+    assert!(region.count_updates.is_empty());
+    assert_eq!(snapshot.report().unwrap().failures, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn reconcile_follows_descendants_even_when_the_parent_lists_zero() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut source = source(dir.path());
+    let mut snapshot = fixture();
+    let region = &mut snapshot.regions[0];
+    region.expected = 1;
+    for row in &mut region.routes {
+        row.location = "Rock > Hill > Bay > California".into();
+    }
+    fs::write(
+        dir.path().join("4-directory.html"),
+        INDEX
+            .replace("/4/bay\">Bay", "/6/hill\">Hill")
+            .replace("lef-nav-row", "lef-nav-row extra")
+            .replace(", 2]", ", 0]")
+            .replace(">2<", ">0<"),
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("6-directory.html"),
+        INDEX.replace("/4/bay\">Bay", "/7/rock\">Rock"),
+    )
+    .unwrap();
+    source.reconcile(region).await.unwrap();
+    assert_eq!(region.verified_total().unwrap(), 2);
+    assert_eq!(region.count_updates[1].url, format!("{SITE}/area/6/hill"));
 }
 
 #[tokio::test(start_paused = true)]

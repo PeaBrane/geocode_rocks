@@ -137,7 +137,7 @@ mod tests {
     #[ignore = "contacts Mountain Project"]
     async fn scrape_midnight_lightning() {
         let client = build_client();
-        let html = fetch(
+        let (_, html) = fetch(
             &client,
             "https://www.mountainproject.com/route/105835104/midnight-lightning",
         )

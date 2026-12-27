@@ -12,8 +12,11 @@ use serde::{Deserialize, Serialize};
 use tokio::time::{sleep_until, Instant};
 use tracing::info;
 
-use crate::parse::{parse_area_page, parse_route_page, AreaPage, Crag, Route, RouteType};
-use crate::traverse::{backoff, build_client, fetch, CrawlReport, FetchError};
+use crate::parse::{
+    parse_area_page, parse_route_page, valid_coordinates, valid_stars, AreaPage, Crag, Route,
+    RouteType,
+};
+use crate::traverse::{build_client, fetch, CrawlReport};
 
 #[cfg(test)]
 mod tests;
@@ -23,6 +26,8 @@ const SCHEMA: &str = "geocode-rocks/boulder/v1";
 const SPACING: Duration = Duration::from_secs(2);
 const CALIFORNIA: u64 = 105708959;
 const FINDER_CAP: usize = 1000;
+const MAX_ATTEMPTS: u32 = 4;
+const RECONCILE_LIMIT: usize = 64;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Serialize, Deserialize)]
@@ -62,6 +67,23 @@ impl Region {
                     && (end == location.len() || location[end..].starts_with(" > "))
             })
             .map(|(i, _)| &location[i..])
+    }
+
+    fn validate_record(&self, r: &Record, region_id: u64) -> Result<()> {
+        let direct = id(&r.area_url, "area")? == region_id;
+        let location = self
+            .location(&r.location)
+            .ok_or_else(|| format!("{} outside {}", r.url, self.name))?;
+        let unrated = r.route.stars == -1.0 && r.route.votes == 0;
+        if direct != (location == r.location)
+            || r.location.starts_with(" > ")
+            || r.route.name.trim().is_empty()
+            || !valid_coordinates(r.latitude, r.longitude)
+            || !(valid_stars(r.route.stars) || unrated)
+        {
+            return Err(format!("invalid route data: {}", r.url).into());
+        }
+        Ok(())
     }
 
     fn verified_total(&self) -> Result<usize> {
@@ -105,40 +127,57 @@ fn boulder_total(html: &str) -> Result<usize> {
         .parse()?)
 }
 
-fn directory(html: &str) -> Result<(usize, Vec<Region>)> {
-    let document = Html::parse_document(html);
+fn directory_page(html: &str) -> Result<(usize, AreaPage)> {
     let total = boulder_total(html)?;
-    let rows = Selector::parse("div.lef-nav-row").unwrap();
-    let link = Selector::parse("a[href*='/area/']").unwrap();
-    let count = Selector::parse(".lef-nav-Boulder .text-danger").unwrap();
-    let mut regions = Vec::new();
-    for row in document.select(&rows) {
-        let a = row.select(&link).next().ok_or("missing region link")?;
-        let expected = row
-            .select(&count)
-            .next()
-            .ok_or("missing regional count")?
-            .text()
-            .collect::<String>()
-            .trim()
-            .replace(',', "")
-            .parse()?;
-        let name = a.text().collect::<String>();
-        let name = name.trim();
-        regions.push(Region {
-            name: name
-                .strip_suffix(", The")
-                .map_or_else(|| name.to_owned(), |s| format!("The {s}")),
-            url: a.value().attr("href").unwrap().to_string(),
-            expected,
+    let mut page = parse_area_page(html, RouteType::Boulder)?;
+    page.resolve_links(&reqwest::Url::parse(SITE)?)?;
+    let mut seen = HashSet::new();
+    let count = match &page {
+        AreaPage::Branch(children) => {
+            let mut count = 0usize;
+            for child in children {
+                if child.name.is_empty() || !seen.insert(id(&child.url, "area")?) {
+                    return Err("missing or duplicate subarea".into());
+                }
+                count = count
+                    .checked_add(child.boulders.ok_or("missing regional count")?)
+                    .ok_or("invalid directory count")?;
+            }
+            count
+        }
+        AreaPage::Leaf { route_urls, .. } => {
+            for link in route_urls {
+                if !seen.insert(id(link, "route")?) {
+                    return Err("duplicate route in area table".into());
+                }
+            }
+            route_urls.len()
+        }
+    };
+    if count != total {
+        return Err("directory and item counts disagree".into());
+    }
+    Ok((total, page))
+}
+
+fn directory(html: &str) -> Result<(usize, Vec<Region>)> {
+    let (total, AreaPage::Branch(children)) = directory_page(html)? else {
+        return Err("expected a directory with subareas".into());
+    };
+    if children.is_empty() {
+        return Err("empty directory".into());
+    }
+    let regions = children
+        .into_iter()
+        .map(|child| Region {
+            name: child.name,
+            url: child.url,
+            expected: child.boulders.expect("directory counts validated"),
             count_updates: vec![],
             recovered_ids: vec![],
             routes: vec![],
-        });
-    }
-    if regions.is_empty() || regions.iter().map(|r| r.expected).sum::<usize>() != total {
-        return Err("directory and regional counts disagree".into());
-    }
+        })
+        .collect();
     Ok((total, regions))
 }
 
@@ -277,13 +316,13 @@ impl Source {
         if file.try_exists()? {
             return Ok(tokio::fs::read_to_string(file).await?);
         }
-        for attempt in 0..4 {
+        for attempt in 0..MAX_ATTEMPTS {
             sleep_until(self.ready).await;
             info!("fetching {key}");
             let result = fetch(&self.client, url).await;
             self.ready = Instant::now() + SPACING;
             let (reason, delay) = match result {
-                Ok(body) => {
+                Ok((_, body)) => {
                     if (key.ends_with(".csv") && !body.starts_with("Route,Location,URL,"))
                         || (key.ends_with(".html")
                             && !body.contains("lef-nav-row")
@@ -296,14 +335,12 @@ impl Source {
                     save(&file, body.as_bytes())?;
                     return Ok(body);
                 }
-                Err(FetchError::Permanent(e)) => return Err(format!("{key}: {e}").into()),
-                Err(FetchError::Transient(e)) => (e, backoff(attempt)),
-                Err(FetchError::Throttled(e, after)) => {
-                    (e, backoff(attempt).max(after.unwrap_or_default()))
-                }
+                Err(error) => error
+                    .retry(attempt)
+                    .map_err(|reason| format!("{key}: {reason}"))?,
             };
-            if attempt == 3 {
-                return Err(format!("{key}: {reason} after four attempts").into());
+            if attempt + 1 == MAX_ATTEMPTS {
+                return Err(format!("{key}: {reason} after {MAX_ATTEMPTS} attempts").into());
             }
             tracing::warn!("{reason}, waiting {delay:?} before retry");
             self.ready = Instant::now()
@@ -330,16 +367,34 @@ impl Source {
         Err(format!("{}: {error} (saved in {})", files[0], rejected.display()).into())
     }
 
+    fn reject_ranges<T>(
+        &self,
+        area: u64,
+        ranges: impl IntoIterator<Item = (u32, u32)>,
+        reason: String,
+    ) -> Result<T> {
+        let files: Vec<_> = ranges
+            .into_iter()
+            .flat_map(|(min, max)| ["html", "csv"].map(|ext| format!("{area}-{min}-{max}.{ext}")))
+            .collect();
+        self.checked(
+            &files.iter().map(String::as_str).collect::<Vec<_>>(),
+            Err(reason.into()),
+        )
+    }
+
     async fn region(&mut self, region: &Region) -> Result<Vec<Record>> {
         let area = id(&region.url, "area")?;
         let mut records = BTreeMap::new();
-        let mut capped_ids = HashSet::new();
+        let mut capped_ids = HashMap::new();
+        let mut searched = Vec::new();
         let mut ranges: Vec<_> = bounds(region.expected)
             .windows(2)
             .map(|r| (r[0], r[1]))
             .rev()
             .collect();
         while let Some((min, max)) = ranges.pop() {
+            searched.push((min, max));
             let key = format!("{area}-{min}-{max}");
             let page = format!("{key}.html");
             let export = format!("{key}.csv");
@@ -350,7 +405,9 @@ impl Source {
                 .await?;
             let votes = self.checked(&files, parse_votes(&html, &region.url))?;
             if votes.len() >= FINDER_CAP {
-                capped_ids.extend(votes.into_keys());
+                for rid in votes.into_keys() {
+                    capped_ids.entry(rid).or_insert((min, max));
+                }
                 let mut mid = ((min + max) / 200) * 100 + 50;
                 if mid >= max {
                     mid -= 100;
@@ -368,15 +425,32 @@ impl Source {
                 .read(&export, &format!("{SITE}/route-finder-export?{query}"))
                 .await?;
             for row in self.checked(&files, join(&csv, votes))? {
-                let key = id(&row.url, "route")?;
-                if records.get(&key).is_some_and(|prev| prev != &row) {
-                    return Err(format!("conflicting results for {key}").into());
+                self.checked(&files, region.validate_record(&row, area))?;
+                let rid = id(&row.url, "route")?;
+                if let Some((previous, range)) = records.get(&rid) {
+                    if previous != &row {
+                        return self.reject_ranges(
+                            area,
+                            [*range, (min, max)],
+                            format!("conflicting results for {rid}"),
+                        );
+                    }
+                    continue;
                 }
-                records.insert(key, row);
+                records.insert(rid, (row, (min, max)));
             }
         }
-        if let Some(missing) = capped_ids.iter().find(|rid| !records.contains_key(*rid)) {
-            return Err(format!("{}: split searches lost route {missing}", region.name).into());
+        for (rid, (low, high)) in capped_ids {
+            if !records.contains_key(&rid) {
+                let subtree = searched
+                    .into_iter()
+                    .filter(|&(min, max)| min >= low && max <= high);
+                return self.reject_ranges(
+                    area,
+                    subtree,
+                    format!("{}: split searches lost route {rid}", region.name),
+                );
+            }
         }
         info!(
             "{}: {} of {} boulders",
@@ -384,7 +458,7 @@ impl Source {
             records.len(),
             region.expected
         );
-        Ok(records.into_values().collect())
+        Ok(records.into_values().map(|(row, _)| row).collect())
     }
 
     async fn route(&mut self, url: &str, area: &str) -> Result<Route> {
@@ -424,21 +498,25 @@ impl Source {
         )];
         let mut visited = HashSet::new();
         // Bound the fallback if the site layout or route tags change en masse.
-        let mut remaining = 64;
+        let mut remaining = RECONCILE_LIMIT;
         while let Some((url, listed, location, rows)) = stack.pop() {
             let key = id(&url, "area")?;
-            if !visited.insert(key) || remaining == 0 {
-                return Err(format!("{url}: repeated area or too many count differences").into());
+            if !visited.insert(key) {
+                return Err(format!("{url}: repeated area").into());
+            }
+            if remaining == 0 {
+                return Err(format!("{url}: too many count differences").into());
             }
             remaining -= 1;
-            let file = format!("{key}-directory.html");
-            let body = if listed > 0 {
-                self.read(&file, &url).await?
+            // Even a zero-count parent needs inspection when Finder lists descendants.
+            let detail = if listed > 0 || rows.iter().any(|r| r.area_url != url) {
+                let file = format!("{key}-directory.html");
+                let body = self.read(&file, &url).await?;
+                Some(self.checked(&[&file], directory_page(&body))?)
             } else {
-                String::new()
+                None
             };
-            if body.contains("class=\"lef-nav-row\"") {
-                let (count, children) = self.checked(&[&file], directory(&body))?;
+            if let Some((count, AreaPage::Branch(children))) = detail {
                 if count != listed {
                     updates.push(CountUpdate {
                         url: url.clone(),
@@ -460,10 +538,11 @@ impl Source {
                 }
                 for child in children {
                     let group = groups.remove(child.name.as_str()).unwrap_or_default();
-                    if group.len() != child.expected {
+                    let expected = child.boulders.expect("directory counts validated");
+                    if group.len() != expected {
                         stack.push((
                             child.url,
-                            child.expected,
+                            expected,
                             format!("{} > {location}", child.name),
                             group,
                         ));
@@ -482,26 +561,17 @@ impl Source {
                 found.insert(id(&r.url, "route")?, r);
             }
             let mut verified = 0;
-            if listed > 0 {
-                let AreaPage::Leaf {
+            if let Some((
+                count,
+                AreaPage::Leaf {
                     lat,
                     lon,
                     route_urls,
                     ..
-                } = self.checked(
-                    &[&file],
-                    parse_area_page(&body, RouteType::Boulder).map_err(Into::into),
-                )?
-                else {
-                    return Err(format!("{url}: missing route table").into());
-                };
-                verified = route_urls.len();
-                if verified != self.checked(&[&file], boulder_total(&body))? {
-                    return self.checked(
-                        &[&file],
-                        Err(format!("{url}: inconsistent route table").into()),
-                    );
-                }
+                },
+            )) = detail
+            {
+                verified = count;
                 for route_url in route_urls {
                     let rid = id(&route_url, "route")?;
                     if found.remove(&rid).is_some() {
@@ -570,21 +640,7 @@ impl Snapshot {
                 if !route_ids.insert(rid) {
                     return Err(format!("duplicate route {rid}").into());
                 }
-                let direct = id(&r.area_url, "area")? == region_id;
-                let location = region
-                    .location(&r.location)
-                    .ok_or_else(|| format!("route {rid} outside {}", region.name))?;
-                if direct != (location == r.location)
-                    || r.location.starts_with(" > ")
-                    || r.route.name.trim().is_empty()
-                    || !(-90.0..=90.0).contains(&r.latitude)
-                    || !(-180.0..=180.0).contains(&r.longitude)
-                    || (r.latitude == 0.0 && r.longitude == 0.0)
-                    || !((0.0..=4.0).contains(&r.route.stars)
-                        || (r.route.stars == -1.0 && r.route.votes == 0))
-                {
-                    return Err(format!("invalid route data: {}", r.url).into());
-                }
+                region.validate_record(r, region_id)?;
             }
         }
         if self.regions.iter().map(|r| r.expected).sum::<usize>() != self.expected {
@@ -690,15 +746,26 @@ pub async fn load(root: &str, path: &Path, offline: bool) -> Result<CrawlReport>
         .as_secs();
     for region in &mut regions {
         region.routes = source.region(region).await?;
-        if region.routes.len() != region.expected {
-            source.reconcile(region).await?;
-            info!(
-                "{}: {} routes, {} verified",
-                region.name,
-                region.routes.len(),
-                region.verified_total()?
-            );
+    }
+    // Keep validated Finder batches for partial output if verification fails.
+    // Reconciliation only commits its corrections after the whole region succeeds.
+    for region in &mut regions {
+        if region.routes.len() == region.expected {
+            continue;
         }
+        if let Err(error) = source.reconcile(region).await {
+            tracing::warn!(
+                "{}: could not verify directory counts: {error}",
+                region.name
+            );
+            break;
+        }
+        info!(
+            "{}: {} routes, {} verified",
+            region.name,
+            region.routes.len(),
+            region.verified_total()?
+        );
     }
     let snapshot = Snapshot {
         schema: SCHEMA.into(),

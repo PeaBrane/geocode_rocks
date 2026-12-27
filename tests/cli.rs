@@ -28,11 +28,12 @@ async fn run(dir: &Path, area: &str) -> Output {
             let body = match request.split_whitespace().nth(1).unwrap() {
                 "/area/empty" => "This area is empty.".to_string(),
                 "/area/blocked" => "<h1>Access denied</h1>".into(),
-                "/area/mixed" => format!(r#"
+                "/area/mixed" => r#"<div class="lef-nav-row"><a href="/area/leaf">Wall</a></div>"#.into(),
+                "/area/leaf" => format!(r#"
                     <h1>Rock</h1>
                     <table class="description-details"><tr><td>GPS: 38.5, -120.0</td></tr></table>
                     <table id="left-nav-route-table">
-                      <tr><td><span class="route-type Boulder"></span><a href="{base}/route/good">Good</a></td></tr>
+                      <tr><td><span class="route-type Boulder"></span><a href="/route/good">Good</a></td></tr>
                       <tr><td><span class="route-type Boulder"></span><a href="{base}/route/bad">Bad</a></td></tr>
                     </table>"#),
                 "/route/good" => r#"<script type="application/ld+json">
@@ -89,6 +90,60 @@ async fn failed_roots_preserve_exports_but_valid_empty_area_can_replace_them() {
         .unwrap()
         .starts_with("Route,Location,"));
     assert!(fs::read_to_string(kml).unwrap().contains("</Document>"));
+}
+
+#[tokio::test]
+async fn unresolved_finder_counts_keep_valid_rows_in_partial_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let parts = dir.path().join("state.parts/1");
+    fs::create_dir_all(&parts).unwrap();
+    fs::write(
+        parts.join("index.html"),
+        r#"["Boulder", 2]
+        <div class="lef-nav-row"><a href="/area/4/bay">Bay</a>
+        <span class="lef-nav-Boulder"><span class="text-danger">2</span></span></div>"#,
+    )
+    .unwrap();
+    fs::write(
+        parts.join("4-20000-21700.html"),
+        r#"Results 1 to 1 of 1.
+        <table class="route-table hidden-sm-up"><tr class="route-row"><td>
+        <a class="route-row" href="https://www.mountainproject.com/route/20/able">
+        <span class="text-muted small">7</span></a></td></tr></table>"#,
+    )
+    .unwrap();
+    fs::write(parts.join("4-20000-21700.csv"),
+        "Route,Location,URL,Avg Stars,Route Type,Rating,Area Latitude,Area Longitude\n\
+         Able,Bay > California,https://www.mountainproject.com/route/20/able,3,Boulder,V3,37,-122\n"
+    ).unwrap();
+    fs::write(parts.join("4-directory.html"), "truncated").unwrap();
+    fs::write(dir.path().join("state.csv"), "old csv").unwrap();
+    fs::write(dir.path().join("state.kml"), "old kml").unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_geocode-rocks"))
+        .current_dir(dir.path())
+        .env("HTTPS_PROXY", "http://127.0.0.1:1")
+        .env("NO_PROXY", "")
+        .args([
+            "https://www.mountainproject.com/area/1/state",
+            "--finder-cache",
+            "state.json",
+        ])
+        .output()
+        .await
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("missing directory boulder total"));
+    assert!(!dir.path().join("state.json").exists());
+    assert!(!parts.join("4-directory.html").exists());
+    assert!(parts.join("4-20000-21700.csv").exists());
+    for ext in ["json", "csv", "kml"] {
+        let file = dir.path().join(format!("state.partial.{ext}"));
+        assert!(fs::read_to_string(file).unwrap().contains("Able"));
+    }
+    for ext in ["csv", "kml"] {
+        let file = dir.path().join(format!("state.{ext}"));
+        assert_eq!(fs::read_to_string(file).unwrap(), format!("old {ext}"));
+    }
 }
 
 #[tokio::test]

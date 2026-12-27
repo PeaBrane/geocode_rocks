@@ -57,16 +57,48 @@ pub struct Crag {
     pub routes: Vec<Route>,
 }
 
+pub fn valid_coordinates(lat: f64, lon: f64) -> bool {
+    (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) && (lat != 0.0 || lon != 0.0)
+}
+
+pub fn valid_stars(stars: f32) -> bool {
+    (0.0..=4.0).contains(&stars)
+}
+
+pub struct Subarea {
+    pub name: String,
+    pub url: String,
+    pub boulders: Option<usize>,
+}
+
 pub enum AreaPage {
-    Branch {
-        child_urls: Vec<String>,
-    },
+    Branch(Vec<Subarea>),
     Leaf {
         crag_name: String,
         lat: f64,
         lon: f64,
         route_urls: Vec<String>,
     },
+}
+
+impl AreaPage {
+    pub fn resolve_links(&mut self, base: &reqwest::Url) -> Result<(), &'static str> {
+        let origin = base.origin();
+        let resolve = |url: &mut String| -> Result<(), &'static str> {
+            let link = base.join(url).map_err(|_| "invalid navigation link")?;
+            if link.origin() != origin {
+                return Err("unexpected navigation host");
+            }
+            *url = link.into();
+            Ok(())
+        };
+        match self {
+            Self::Branch(children) => children
+                .iter_mut()
+                .try_for_each(|child| resolve(&mut child.url)),
+            Self::Leaf { route_urls, .. } => route_urls.iter_mut().try_for_each(resolve),
+        }
+    }
 }
 
 fn selector(css: &str) -> Selector {
@@ -81,8 +113,8 @@ static ROUTE_ROW_SELECTOR: LazyLock<Selector> =
     LazyLock::new(|| selector("table#left-nav-route-table tr"));
 static ROUTE_LINK_SELECTOR: LazyLock<Selector> =
     LazyLock::new(|| selector(r#"a[href*="/route/"]"#));
-static CHILD_AREA_SELECTOR: LazyLock<Selector> =
-    LazyLock::new(|| selector(r#"div.lef-nav-row a[href*="/area/"]"#));
+static CHILD_ROW: LazyLock<Selector> = LazyLock::new(|| selector("div.lef-nav-row"));
+static CHILD_LINK: LazyLock<Selector> = LazyLock::new(|| selector(r#"a[href*="/area/"]"#));
 static BOULDER_COUNT: LazyLock<Selector> =
     LazyLock::new(|| selector(".lef-nav-Boulder .text-danger"));
 static TITLE_SELECTOR: LazyLock<Selector> = LazyLock::new(|| selector("h1"));
@@ -100,12 +132,31 @@ fn extract_grade_text(el: scraper::ElementRef<'_>) -> String {
     el.text().next().unwrap_or("").trim().to_string()
 }
 
-fn find_typed<'a>(value: &'a Value, ty: &str) -> Option<&'a Map<String, Value>> {
+// JSON-LD entities can share a script, array or @graph. A nested rating
+// belongs to its parent and must never be treated as a standalone rating.
+fn collect_route_data(
+    value: Value,
+    businesses: &mut Vec<Map<String, Value>>,
+    ratings: &mut Vec<Map<String, Value>>,
+) {
     match value {
-        Value::Object(map) if map.get("@type").and_then(Value::as_str) == Some(ty) => Some(map),
-        Value::Object(map) => map.values().find_map(|v| find_typed(v, ty)),
-        Value::Array(arr) => arr.iter().find_map(|v| find_typed(v, ty)),
-        _ => None,
+        Value::Array(items) => {
+            for item in items {
+                collect_route_data(item, businesses, ratings);
+            }
+        }
+        Value::Object(map) => match map.get("@type").and_then(Value::as_str) {
+            Some("LocalBusiness") => businesses.push(map),
+            Some("AggregateRating") => ratings.push(map),
+            _ => {
+                for (key, value) in map {
+                    if key != "aggregateRating" {
+                        collect_route_data(value, businesses, ratings);
+                    }
+                }
+            }
+        },
+        _ => {}
     }
 }
 
@@ -130,28 +181,41 @@ pub fn parse_area_page(html: &str, route_type: RouteType) -> Result<AreaPage, &'
     let document = Html::parse_document(html);
 
     if document.select(&ROUTE_TABLE_SELECTOR).next().is_none() {
-        if document.select(&CHILD_AREA_SELECTOR).next().is_none()
-            && !html.contains(EMPTY_AREA_MARKER)
-        {
+        let mut children = Vec::new();
+        for row in document.select(&CHILD_ROW) {
+            let link = row
+                .select(&CHILD_LINK)
+                .next()
+                .ok_or("missing subarea link")?;
+            let name = link.text().collect::<String>();
+            let name = name.trim();
+            let boulders = row.select(&BOULDER_COUNT).next().and_then(|count| {
+                count
+                    .text()
+                    .collect::<String>()
+                    .trim()
+                    .replace(',', "")
+                    .parse()
+                    .ok()
+            });
+            children.push(Subarea {
+                name: name
+                    .strip_suffix(", The")
+                    .map_or_else(|| name.to_owned(), |s| format!("The {s}")),
+                url: link.value().attr("href").unwrap().to_owned(),
+                boulders,
+            });
+        }
+        if children.is_empty() && !html.contains(EMPTY_AREA_MARKER) {
             return Err("no sub-areas or route table");
         }
-        let child_urls: Vec<String> = document
-            .select(&CHILD_AREA_SELECTOR)
-            .filter(|link| {
-                // Missing counts are common on some layouts. Only prune explicit zeros.
-                route_type != RouteType::Boulder
-                    || link
-                        .parent()
-                        .and_then(scraper::ElementRef::wrap)
-                        .and_then(|row| row.select(&BOULDER_COUNT).next())
-                        .is_none_or(|count| count.text().collect::<String>().trim() != "0")
-            })
-            .filter_map(|el| el.value().attr("href").map(String::from))
-            .collect();
-        return Ok(AreaPage::Branch { child_urls });
+        return Ok(AreaPage::Branch(children));
     }
 
     let (lat, lon) = parse_gps(&document).ok_or("missing GPS")?;
+    if !valid_coordinates(lat, lon) {
+        return Err("invalid GPS");
+    }
 
     let crag_name = document
         .select(&TITLE_SELECTOR)
@@ -170,11 +234,14 @@ pub fn parse_area_page(html: &str, route_type: RouteType) -> Result<AreaPage, &'
     let route_urls = document
         .select(&ROUTE_ROW_SELECTOR)
         .filter(|row| row.select(route_type.row_filter()).next().is_some())
-        .filter_map(|row| {
-            let link = row.select(&ROUTE_LINK_SELECTOR).next()?;
-            link.value().attr("href").map(String::from)
+        .map(|row| {
+            row.select(&ROUTE_LINK_SELECTOR)
+                .next()
+                .and_then(|link| link.value().attr("href"))
+                .map(String::from)
+                .ok_or("missing route link")
         })
-        .collect();
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(AreaPage::Leaf {
         crag_name,
@@ -204,7 +271,7 @@ fn parse_rating(rating: &Map<String, Value>) -> Result<(u32, f32), &'static str>
         None | Some(Value::Null) if votes == 0 => 0.0,
         value => value
             .and_then(parse_json_number::<f32>)
-            .filter(|s| s.is_finite())
+            .filter(|s| valid_stars(*s))
             .ok_or("invalid ratingValue")?,
     };
     Ok((votes, stars))
@@ -213,37 +280,29 @@ fn parse_rating(rating: &Map<String, Value>) -> Result<(u32, f32), &'static str>
 pub fn parse_route_page(html: &str, route_type: RouteType) -> Result<Route, &'static str> {
     let document = Html::parse_document(html);
 
-    let mut name = None;
-    let mut rating = None;
-
+    let mut businesses = Vec::new();
+    let mut ratings = Vec::new();
     for el in document.select(&LD_JSON_SELECTOR) {
-        let text = el.text().collect::<String>();
-        let Ok(json) = serde_json::from_str::<Value>(&text) else {
-            continue;
-        };
-        let business = find_typed(&json, "LocalBusiness");
-        if name.is_none() {
-            name = business
-                .and_then(|map| map.get("name")?.as_str())
-                .map(route_name);
-        }
-        if let Some(value) = business
-            .and_then(|map| map.get("aggregateRating"))
-            .filter(|v| !v.is_null())
-        {
-            rating = Some(parse_rating(
-                value.as_object().ok_or("invalid aggregateRating")?,
-            )?);
-        } else if rating.is_none() {
-            rating = find_typed(&json, "AggregateRating")
-                .map(parse_rating)
-                .transpose()?;
+        if let Ok(json) = serde_json::from_str(&el.text().collect::<String>()) {
+            collect_route_data(json, &mut businesses, &mut ratings);
         }
     }
 
-    // Without JSON-LD this is not a real route page (e.g. a block or interstitial page).
-    let name = name.ok_or("no route data on page")?;
-    let (votes, stars) = rating.unwrap_or((0, 0.0));
+    let business = businesses.first().ok_or("no route data on page")?;
+    let name = business
+        .get("name")
+        .and_then(Value::as_str)
+        .map(route_name)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or("missing route name")?;
+    let (votes, stars) = match business.get("aggregateRating") {
+        None | Some(Value::Null) => match ratings.as_slice() {
+            [] => (0, 0.0),
+            [rating] if businesses.len() == 1 => parse_rating(rating)?,
+            _ => return Err("ambiguous route rating"),
+        },
+        Some(value) => parse_rating(value.as_object().ok_or("invalid aggregateRating")?)?,
+    };
 
     let grades: Vec<String> = document
         .select(&GRADE_SELECTOR)
@@ -325,29 +384,37 @@ mod tests {
         </body></html>
         "#;
         let page = parse_area_page(html, RouteType::Boulder).unwrap();
-        let AreaPage::Branch { child_urls } = page else {
+        let AreaPage::Branch(children) = page else {
             panic!("expected branch");
         };
-        assert_eq!(child_urls.len(), 2);
-        assert!(child_urls[0].contains("child-a"));
-        assert!(child_urls[1].contains("child-b"));
+        assert_eq!(children.len(), 2);
+        assert!(children[0].url.contains("child-a"));
+        assert!(children[1].url.contains("child-b"));
     }
 
     #[test]
-    fn prune_only_branches_with_explicit_zero_boulders() {
-        let html = r#"<div class="lef-nav-row"><a href="/area/a">A</a>
-            <span class="lef-nav-Boulder"><span class="text-danger">0</span></span></div>
-            <div class="lef-nav-row"><a href="/area/b">B</a></div>"#;
-        let AreaPage::Branch { child_urls } = parse_area_page(html, RouteType::Boulder).unwrap()
+    fn a_missing_link_on_a_selected_route_is_an_error() {
+        let html = r#"<h1>Test</h1><table class="description-details"><tr><td>GPS: 37.0, -122.0</td></tr></table>
+            <table id="left-nav-route-table">
+            <tr><td><a href="/route/1">One</a><span class="route-type Boulder"></span></td></tr>
+            <tr><td><span class="route-type Boulder"></span></td></tr></table>"#;
+        assert!(parse_area_page(html, RouteType::Boulder).is_err());
+        let valid = html.replacen(
+            r#"<tr><td><span class="route-type Boulder"#,
+            r#"<tr><td><span class="route-type Sport"#,
+            1,
+        );
+        let AreaPage::Leaf { route_urls, .. } =
+            parse_area_page(&valid, RouteType::Boulder).unwrap()
         else {
             panic!()
         };
-        assert_eq!(child_urls, ["/area/b"]);
-        let AreaPage::Branch { child_urls } = parse_area_page(html, RouteType::Rope).unwrap()
-        else {
-            panic!()
-        };
-        assert_eq!(child_urls.len(), 2);
+        assert_eq!(route_urls, ["/route/1"]);
+        for gps in ["91.0, -122.0", "37.0, -181.0", "0.0, 0.0"] {
+            assert!(
+                parse_area_page(&valid.replace("37.0, -122.0", gps), RouteType::Boulder).is_err()
+            );
+        }
     }
 
     #[test]
@@ -373,10 +440,10 @@ mod tests {
         </body></html>
         "#;
         let page = parse_area_page(html, RouteType::Boulder).unwrap();
-        let AreaPage::Branch { child_urls } = page else {
-            panic!("expected branch");
+        let AreaPage::Branch(children) = page else {
+            panic!("expected branch")
         };
-        assert!(child_urls.is_empty());
+        assert!(children.is_empty());
     }
 
     #[test]
@@ -495,8 +562,40 @@ mod tests {
     }
 
     #[test]
+    fn route_name_and_rating_belong_to_the_same_business() {
+        let first = r#"<script type="application/ld+json">{"@type":"LocalBusiness","name":"One","aggregateRating":{"reviewCount":4,"ratingValue":2}}</script>"#;
+        let other = first.replace("One", "Other").replace(":4,", ":99,");
+        let route = parse_route_page(&format!("{first}{other}"), RouteType::Boulder).unwrap();
+        assert_eq!((&*route.name, route.votes), ("One", 4));
+        let bare = r#"<script type="application/ld+json">{"@type":"LocalBusiness","name":"Bare"}</script>"#;
+        let standalone = r#"<script type="application/ld+json">{"@type":"AggregateRating","reviewCount":7,"ratingValue":3}</script>"#;
+        let parse = |html: String| parse_route_page(&html, RouteType::Boulder);
+        assert_eq!(parse(format!("{bare}{other}")).unwrap().votes, 0);
+        assert_eq!(parse(format!("{standalone}{bare}")).unwrap().votes, 7);
+        assert!(parse(format!("{bare}{other}{standalone}")).is_err());
+        assert!(parse(bare.replace("Bare", "  ")).is_err());
+    }
+
+    #[test]
+    fn graph_rating_must_be_standalone_and_unambiguous() {
+        let graph = r#"<script type="application/ld+json">{"@graph":[
+            {"@type":"LocalBusiness","name":"Bare"},
+            {"@type":"Product","aggregateRating":{"@type":"AggregateRating","reviewCount":99,"ratingValue":4}},
+            {"@type":"AggregateRating","reviewCount":7,"ratingValue":3}
+        ]}</script>"#;
+        assert_eq!(
+            parse_route_page(graph, RouteType::Boulder).unwrap().votes,
+            7
+        );
+        let ambiguous = graph.replace("Product", "LocalBusiness");
+        assert!(parse_route_page(&ambiguous, RouteType::Boulder).is_err());
+    }
+
+    #[test]
     fn malformed_ratings_are_not_unrated_routes() {
         for rating in [
+            r#"{"reviewCount":3,"ratingValue":5}"#,
+            r#"{"reviewCount":1,"ratingValue":-1}"#,
             r#"{"reviewCount":"unknown","ratingValue":3}"#,
             r#"{"reviewCount":15,"ratingValue":"NaN"}"#,
             r#"{"reviewCount":4}"#,

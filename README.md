@@ -40,7 +40,9 @@ Route Finder mode pairs the CSV with the View All table by numeric route ID. It 
 
 This mode sends one request at a time with at least two seconds between responses and subsequent requests. It retries transient failures up to three times and respects `Retry-After`. Raw responses are saved alongside the snapshot in `<stem>.parts/`. Repeat the same command to resume after interruption. A completed snapshot is reused as-is. Choose a new cache filename for a fresh crawl. Keep the JSON and raw pages private.
 
-Parsing errors and interruptions preserve completed batches. The crawler moves malformed pages and mismatched HTML/CSV pairs to a `rejected-*` directory under the checkpoints for diagnosis. Rerun to fetch those pages again. Preserve file modification times when copying checkpoints because the snapshot uses the saved directory page's time. Unresolved count mismatches produce a nonzero exit status and partial files. A cache for another root or schema is rejected.
+Parsing errors and interruptions preserve unrelated batches. The crawler moves malformed pages and mismatched HTML/CSV pairs to a `rejected-*` directory under the checkpoints. If two searches disagree on a route, it moves both pairs. If a split loses a route ID, it moves the parent search and its subqueries. Rerun to fetch the affected pages again. Preserve file modification times when copying checkpoints because the snapshot uses the saved directory page's time.
+
+After collecting all regions, the crawler checks count discrepancies with up to 64 area and route checks per affected region. If verification fails, it stops making requests, saves the validated rows to `<cache-stem>.partial.json`, writes partial map files when crags are available, and exits with status 1. Only fully verified regions get count corrections. A cache for another root or schema is rejected.
 
 ### Output and failures
 
@@ -77,6 +79,7 @@ CI checks formatting, Clippy and the offline suite on pull requests and pushes t
 Without `--finder-cache`, the tool traverses the Mountain Project area tree breadth first.
 - **Branch areas** contain links to child areas
 - **Leaf areas** (crags) list routes directly and have GPS coordinates
-- Each **route page** supplies the grade from HTML and the name, stars and vote count from JSON-LD. An absent rating is treated as unrated. A malformed rating counts as a page failure.
+- Each **route page** supplies the grade from HTML and the name, stars and vote count from JSON-LD. A missing rating means the route is unrated. A malformed or ambiguous rating counts as a page failure.
+- The crawler resolves navigation links against the final page URL after redirects. A selected route with no link or a crag with invalid GPS coordinates causes the area to fail.
 
 A single driver serves route pages ahead of queued areas so discovered crags finish sooner. It visits each area URL once and skips branches explicitly listing zero boulders in boulder mode. Starts are spaced at least one second apart, with at most 10 requests in flight or waiting to retry. HTTP 408, 429, server errors and network errors trigger exponential backoff, up to 10 attempts per page. Retries go to the head of their queue. A 429 or 503 pauses all new requests for the longer of the backoff and the server's `Retry-After` delay. Other HTTP errors fail immediately.

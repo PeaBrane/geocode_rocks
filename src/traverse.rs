@@ -39,9 +39,12 @@ pub fn build_client() -> reqwest::Client {
 }
 
 /// Makes a single request; the crawl driver decides whether to retry.
-pub async fn fetch(client: &reqwest::Client, url: &str) -> Result<String, FetchError> {
+pub async fn fetch(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<(reqwest::Url, String), FetchError> {
     let resp = client.get(url).send().await.map_err(|e| {
-        if e.is_builder() {
+        if e.is_builder() || e.is_redirect() {
             FetchError::Permanent(e.to_string())
         } else {
             FetchError::Transient(e.to_string())
@@ -66,9 +69,12 @@ pub async fn fetch(client: &reqwest::Client, url: &str) -> Result<String, FetchE
         });
     }
 
-    resp.text()
+    let base = resp.url().clone();
+    let body = resp
+        .text()
         .await
-        .map_err(|e| FetchError::Transient(e.to_string()))
+        .map_err(|e| FetchError::Transient(e.to_string()))?;
+    Ok((base, body))
 }
 
 fn retry_after(value: &str, now: SystemTime) -> Option<Duration> {
@@ -83,9 +89,21 @@ fn retry_after(value: &str, now: SystemTime) -> Option<Duration> {
 }
 
 /// Jittered exponential backoff: ~5s, 10s, 20s, then capped at 30s.
-pub fn backoff(attempt: u32) -> Duration {
+fn backoff(attempt: u32) -> Duration {
     let base = rand::thread_rng().gen_range(4.0..=6.0_f32);
     Duration::from_secs_f32((base * 2_f32.powi(attempt as i32)).min(30.0))
+}
+
+impl FetchError {
+    pub fn retry(self, attempt: u32) -> Result<(String, Duration), String> {
+        match self {
+            Self::Permanent(reason) => Err(reason),
+            Self::Transient(reason) => Ok((reason, backoff(attempt))),
+            Self::Throttled(reason, after) => {
+                Ok((reason, backoff(attempt).max(after.unwrap_or_default())))
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -130,12 +148,25 @@ enum Parsed {
 /// A fetch-and-parse result; failures hand the job back so the driver can retry it.
 type Attempt = Result<Parsed, (Job, FetchError)>;
 
-fn parse(job: &Job, html: &str, route_type: RouteType) -> Result<Parsed, &'static str> {
-    Ok(match job.target {
-        Target::Area => Parsed::Area {
-            page: parse_area_page(html, route_type)?,
-            url: job.url.clone(),
-        },
+fn parse(
+    target: &Target,
+    base: reqwest::Url,
+    html: &str,
+    route_type: RouteType,
+) -> Result<Parsed, &'static str> {
+    Ok(match *target {
+        Target::Area => {
+            let mut page = parse_area_page(html, route_type)?;
+            if let AreaPage::Branch(children) = &mut page {
+                children
+                    .retain(|child| route_type != RouteType::Boulder || child.boulders != Some(0));
+            }
+            page.resolve_links(&base)?;
+            Parsed::Area {
+                page,
+                url: base.into(),
+            }
+        }
         Target::Route { crag, index } => Parsed::Route {
             crag,
             index,
@@ -145,14 +176,16 @@ fn parse(job: &Job, html: &str, route_type: RouteType) -> Result<Parsed, &'stati
 }
 
 async fn run(job: Job, client: reqwest::Client, route_type: RouteType) -> Attempt {
-    let html = match fetch(&client, &job.url).await {
-        Ok(html) => html,
+    let (base, html) = match fetch(&client, &job.url).await {
+        Ok(response) => response,
         Err(e) => return Err((job, e)),
     };
     // A parser panic skips just this page instead of stranding its crag in `pending`.
-    panic::catch_unwind(AssertUnwindSafe(|| parse(&job, &html, route_type)))
-        .unwrap_or(Err("page parser panicked"))
-        .map_err(|reason| (job, FetchError::Permanent(reason.into())))
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        parse(&job.target, base, &html, route_type)
+    }))
+    .unwrap_or(Err("page parser panicked"))
+    .map_err(|reason| (job, FetchError::Permanent(reason.into())))
 }
 
 pub struct CrawlReport {
@@ -218,10 +251,10 @@ impl Crawl {
 
     fn on_area(&mut self, url: String, page: AreaPage) {
         let (name, latitude, longitude, route_urls) = match page {
-            AreaPage::Branch { child_urls } => {
-                for child in child_urls {
-                    if self.seen_areas.insert(child.clone()) {
-                        self.areas.push_back(Job::area(child));
+            AreaPage::Branch(children) => {
+                for child in children {
+                    if self.seen_areas.insert(child.url.clone()) {
+                        self.areas.push_back(Job::area(child.url));
                     }
                 }
                 return;
@@ -305,19 +338,12 @@ fn on_attempt(
     retrying: &mut JoinSet<Job>,
     result: Result<Attempt, JoinError>,
 ) -> Option<Duration> {
-    let (mut job, reason, pause) = match result {
+    let (mut job, error) = match result {
         Ok(Ok(parsed)) => {
             crawl.on_parsed(parsed);
             return None;
         }
-        Ok(Err((job, FetchError::Permanent(reason)))) => {
-            crawl.skip(job, &reason);
-            return None;
-        }
-        Ok(Err((job, FetchError::Transient(reason)))) => (job, reason, None),
-        Ok(Err((job, FetchError::Throttled(reason, after)))) => {
-            (job, reason, Some(after.unwrap_or_default()))
-        }
+        Ok(Err(failure)) => failure,
         Err(e) => {
             crawl.failures += 1;
             warn!("fetch task failed: {e}");
@@ -325,8 +351,15 @@ fn on_attempt(
         }
     };
 
-    let delay = backoff(job.attempt).max(pause.unwrap_or_default());
-    let pause = pause.map(|_| delay);
+    let throttled = matches!(error, FetchError::Throttled(..));
+    let (reason, delay) = match error.retry(job.attempt) {
+        Ok(retry) => retry,
+        Err(reason) => {
+            crawl.skip(job, &reason);
+            return None;
+        }
+    };
+    let pause = throttled.then_some(delay);
     if job.attempt + 1 >= MAX_ATTEMPTS {
         crawl.skip(
             job,
@@ -372,23 +405,16 @@ where
     let mut ready = Instant::now();
 
     loop {
-        if cancel.is_cancelled() {
-            break;
-        }
-        // Jobs waiting to retry keep their place in the request budget, so an outage stalls
-        // the crawl instead of draining the whole frontier into retries.
-        while Instant::now() >= ready && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS
-        {
-            let Some(job) = crawl.next_job() else { break };
-            in_flight.spawn(request(job));
-            ready = Instant::now() + spacing;
-        }
         // Nothing queued, running, or waiting to retry: the crawl is complete.
         if crawl.queued() == 0 && in_flight.is_empty() && retrying.is_empty() {
             break;
         }
 
+        // Apply completed throttles before admitting more work, even when a
+        // spacing deadline and several completions become ready together.
         tokio::select! {
+            biased;
+            _ = cancel.cancelled() => break,
             Some(result) = in_flight.join_next() => {
                 if let Some(pause) = on_attempt(&mut crawl, &mut retrying, result) {
                     let Some(until) = Instant::now().checked_add(pause) else {
@@ -406,7 +432,6 @@ where
                     warn!("retry task failed: {e}");
                 }
             },
-            _ = sleep_until(ready), if crawl.queued() > 0 && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS => {}
             _ = progress.tick() => info!(
                 "{} crags, {} routes scraped, {} queued, {} in flight, {} retrying",
                 crawl.finished.len(),
@@ -415,7 +440,13 @@ where
                 in_flight.len(),
                 retrying.len(),
             ),
-            _ = cancel.cancelled() => break,
+            // Sleeping retries retain their request slots.
+            _ = async { if ready > Instant::now() { sleep_until(ready).await; } },
+                if crawl.queued() > 0 && in_flight.len() + retrying.len() < MAX_CONCURRENT_REQUESTS => {
+                let job = crawl.next_job().expect("queue was nonempty");
+                in_flight.spawn(request(job));
+                ready = Instant::now() + spacing;
+            }
         }
     }
     // Dropping the join sets aborts any in-flight requests and pending retries; crags still
@@ -467,10 +498,20 @@ mod tests {
         (crag, index)
     }
 
+    fn branch_with(urls: &[&str]) -> AreaPage {
+        AreaPage::Branch(
+            urls.iter()
+                .map(|url| crate::parse::Subarea {
+                    url: url.to_string(),
+                    name: url.to_string(),
+                    boulders: None,
+                })
+                .collect(),
+        )
+    }
+
     fn branch() -> AreaPage {
-        AreaPage::Branch {
-            child_urls: vec!["a".into(), "b".into()],
-        }
+        branch_with(&["a", "b"])
     }
 
     fn success(job: Job) -> Attempt {
@@ -480,6 +521,26 @@ mod tests {
             index,
             route: route(&job.url),
         })
+    }
+
+    #[test]
+    fn skip_only_explicit_zero_boulder_counts_even_with_nested_links() {
+        let html = r#"<div class="lef-nav-row extra"><b><a href="/area/a">A</a></b>
+            <span class="lef-nav-Boulder"><span class="text-danger">0</span></span></div>
+            <div class="lef-nav-row"><a href="/area/b">B</a></div>"#;
+        let urls = |kind| {
+            let base = reqwest::Url::parse("https://example.org/area/root").unwrap();
+            let Parsed::Area {
+                page: AreaPage::Branch(children),
+                ..
+            } = parse(&Target::Area, base, html, kind).unwrap()
+            else {
+                panic!()
+            };
+            children.into_iter().map(|c| c.url).collect::<Vec<_>>()
+        };
+        assert_eq!(urls(RouteType::Boulder), ["https://example.org/area/b"]);
+        assert_eq!(urls(RouteType::Rope).len(), 2);
     }
 
     #[test]
@@ -588,6 +649,44 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn queued_route_waits_for_an_already_completed_throttle() {
+        let start = Instant::now();
+        let report = drive(
+            "root".into(),
+            CancellationToken::new(),
+            Duration::ZERO,
+            |job| {
+                let outcome = match job.url.as_str() {
+                    "root" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: branch(),
+                    }),
+                    "a" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(1),
+                    }),
+                    "b" if job.attempt == 0 => Err((
+                        job,
+                        FetchError::Throttled("429".into(), Some(Duration::from_secs(60))),
+                    )),
+                    "b" => Ok(Parsed::Area {
+                        url: job.url,
+                        page: leaf(0),
+                    }),
+                    _ => {
+                        assert!(start.elapsed() >= Duration::from_secs(60));
+                        success(job)
+                    }
+                };
+                std::future::ready(outcome)
+            },
+        )
+        .await;
+        assert_eq!(report.crags.len(), 1);
+        assert_eq!(report.failures, 0);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn cancellation_keeps_only_finished_crags() {
         let cancel = CancellationToken::new();
         let report = drive("root".into(), cancel.clone(), Duration::ZERO, |job| {
@@ -626,12 +725,7 @@ mod tests {
     fn duplicate_links_and_cycles_do_not_refetch_areas() {
         let mut crawl = Crawl::new("root".into());
         let root = crawl.next_job().unwrap();
-        crawl.on_area(
-            root.url,
-            AreaPage::Branch {
-                child_urls: vec!["root".into(), "new".into(), "new".into()],
-            },
-        );
+        crawl.on_area(root.url, branch_with(&["root", "new", "new"]));
         let child = crawl.next_job().unwrap();
         assert_eq!(child.url, "new");
         assert!(crawl.next_job().is_none());
